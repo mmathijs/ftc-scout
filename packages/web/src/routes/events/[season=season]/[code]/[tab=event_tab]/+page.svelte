@@ -29,7 +29,7 @@
     import MatchTable from "$lib/components/matches/MatchTable.svelte";
     import { goto } from "$app/navigation";
     import { browser } from "$app/environment";
-    import { onMount, setContext } from "svelte";
+    import { setContext } from "svelte";
     import { TEAM_CLICK_ACTION_CTX } from "$lib/components/matches/MatchTeam.svelte";
     import FocusedTeam from "$lib/components/stats/FocusedTeam.svelte";
     import Teams from "./Teams.svelte";
@@ -111,9 +111,12 @@
         event?.awards?.find((a) => a.teamNumber == focusedTeam)!;
     setContext(TEAM_CLICK_ACTION_CTX, (t: number) => (focusedTeam = focusedTeam == t ? null : t));
 
-    onMount(() => {
-        trackEventView(season.toString(), event?.code ?? "unknown", selectedTab);
-    });
+    let _hasTrackedEvent = false;
+
+    $: if (event && !_hasTrackedEvent) {
+        trackEventView(season.toString(), event.code ?? "unknown", selectedTab);
+        _hasTrackedEvent = true;
+    }
 
     // $: if (event && !event.remote) watchEvent(event, refresh);
     // onMount(() => {
