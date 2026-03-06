@@ -111,11 +111,15 @@
         event?.awards?.find((a) => a.teamNumber == focusedTeam)!;
     setContext(TEAM_CLICK_ACTION_CTX, (t: number) => (focusedTeam = focusedTeam == t ? null : t));
 
-    let _hasTrackedEvent = false;
+    let _selectedTabForTracking = "";
 
-    $: if (event && !_hasTrackedEvent) {
+    $: if (
+        selectedTab !== _selectedTabForTracking &&
+        event &&
+        !(selectedTab === "matches" && (event?.matches?.length ?? 0) == 0)
+    ) {
+        console.log("Tracking event view", season.toString(), event.code ?? "unknown", selectedTab);
         trackEventView(season.toString(), event.code ?? "unknown", selectedTab);
-        _hasTrackedEvent = true;
     }
 
     // $: if (event && !event.remote) watchEvent(event, refresh);
