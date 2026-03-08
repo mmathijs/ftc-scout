@@ -30,7 +30,7 @@
     let wrMode = "wo-penalties";
 </script>
 
-<Head title="FTCScout" />
+<Head title="BETA FTCScout | Advancement + Leagues + QOL features | May be unstable" />
 
 <!-- <AlertBar
     message="Watch the FTC World Championships live on YouTube!"
