@@ -28,6 +28,33 @@ import {
     rebuildQuickStatsMaterializedViews,
 } from "./db/quickstats-materialized-view";
 
+// Logs GraphQL request timing server-side for queries/mutations/subscriptions.
+const graphqlTimingPlugin = {
+    async requestDidStart(requestContext: { request: { operationName?: string | null } }) {
+        const startedAt = Date.now();
+        const operationName = requestContext.request.operationName ?? "anonymous";
+
+        return {
+            async didResolveOperation(ctx: { operation?: { operation?: string } }) {
+                const operationType = ctx.operation?.operation ?? "unknown";
+                console.info(`[GraphQL] start ${operationType} ${operationName}`);
+            },
+            async willSendResponse(ctx: { operation?: { operation?: string } }) {
+                const operationType = ctx.operation?.operation ?? "unknown";
+                const durationMs = Date.now() - startedAt;
+                console.info(`[GraphQL] done ${operationType} ${operationName} in ${durationMs}ms`);
+            },
+            async didEncounterErrors(ctx: { operation?: { operation?: string } }) {
+                const operationType = ctx.operation?.operation ?? "unknown";
+                const durationMs = Date.now() - startedAt;
+                console.warn(
+                    `[GraphQL] error ${operationType} ${operationName} after ${durationMs}ms`
+                );
+            },
+        };
+    },
+};
+
 export async function syncSchema() {
     await dropQuickStatsMaterializedViews();
     await DATA_SOURCE.synchronize();
@@ -86,6 +113,7 @@ export async function startServer(runSchemaSync: boolean, runApiSync: boolean) {
             }),
             responseCachePlugin(responseCache),
             ApolloServerPluginDrainHttpServer({ httpServer }),
+            graphqlTimingPlugin,
             {
                 async serverWillStart() {
                     return {
