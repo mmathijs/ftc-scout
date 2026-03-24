@@ -17,6 +17,7 @@ import { setupRest } from "./rest/setupRest";
 import { createServer } from "http";
 import { WebSocketServer } from "ws";
 import { useServer } from "graphql-ws/lib/use/ws";
+import { ApolloServerPluginUsageReporting } from "@apollo/server/plugin/usageReporting";
 import { ApolloServerPluginDrainHttpServer } from "@apollo/server/plugin/drainHttpServer";
 import { setupSiteMap } from "./sitemap/setupSitemap";
 import { InMemoryLRUCache } from "@apollo/utils.keyvaluecache";
@@ -98,6 +99,8 @@ export async function startServer(runSchemaSync: boolean, runApiSync: boolean) {
     const responseCache = new TaggedResponseCache(Math.pow(2, 20) * 100);
     const persistedQueryCache = new SharedPersistedQueryCache(Math.pow(2, 20) * 20);
 
+    let globalVersionBasedOnTime = new Date().getTime().toFixed();
+
     let apolloServer = new ApolloServer({
         introspection: true,
         schema: GQL_SCHEMA,
@@ -107,6 +110,17 @@ export async function startServer(runSchemaSync: boolean, runApiSync: boolean) {
             cache: persistedQueryCache,
         },
         plugins: [
+            ApolloServerPluginUsageReporting({
+                generateClientInfo({ request }) {
+                    return {
+                        clientName:
+                            request.http?.headers.get("apollographql-client-name") ?? "unknown",
+                        clientVersion:
+                            request.http?.headers.get("apollographql-client-version") ??
+                            globalVersionBasedOnTime,
+                    };
+                },
+            }),
             ApolloServerPluginLandingPageLocalDefault({
                 footer: false,
                 embed: { runTelemetry: false, endpointIsEditable: false },
