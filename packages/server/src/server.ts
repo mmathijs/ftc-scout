@@ -99,6 +99,8 @@ export async function startServer(runSchemaSync: boolean, runApiSync: boolean) {
     const responseCache = new TaggedResponseCache(Math.pow(2, 20) * 100);
     const persistedQueryCache = new SharedPersistedQueryCache(Math.pow(2, 20) * 20);
 
+    let isDev = process.env.NODE_ENV === "development" || !process.env.NODE_ENV;
+
     let globalVersionBasedOnTime = new Date().getTime().toFixed();
 
     let apolloServer = new ApolloServer({
@@ -110,24 +112,28 @@ export async function startServer(runSchemaSync: boolean, runApiSync: boolean) {
             cache: persistedQueryCache,
         },
         plugins: [
-            ApolloServerPluginUsageReporting({
-                generateClientInfo({ request }) {
-                    return {
-                        clientName:
-                            request.http?.headers.get("apollographql-client-name") ??
-                            "MMathijs-FTCSCOUT-SERVER",
-                        clientVersion:
-                            request.http?.headers.get("apollographql-client-version") ??
-                            globalVersionBasedOnTime,
-                    };
-                },
-            }),
             ApolloServerPluginLandingPageLocalDefault({
                 footer: false,
                 embed: { runTelemetry: false, endpointIsEditable: false },
             }),
-            responseCachePlugin(responseCache),
             ApolloServerPluginDrainHttpServer({ httpServer }),
+            ...(!isDev
+                ? [
+                      responseCachePlugin(responseCache),
+                      ApolloServerPluginUsageReporting({
+                          generateClientInfo({ request }) {
+                              return {
+                                  clientName:
+                                      request.http?.headers.get("apollographql-client-name") ??
+                                      "MMathijs-FTCSCOUT-SERVER",
+                                  clientVersion:
+                                      request.http?.headers.get("apollographql-client-version") ??
+                                      globalVersionBasedOnTime,
+                              };
+                          },
+                      }),
+                  ]
+                : []),
             graphqlTimingPlugin,
             {
                 async serverWillStart() {
