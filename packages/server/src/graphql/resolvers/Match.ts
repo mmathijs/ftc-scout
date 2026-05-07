@@ -71,6 +71,8 @@ export function singleSeasonScoreAwareMatchLoader<
         .createQueryBuilder("m")
         .where(keyListToWhereClause("m", keys));
 
+    q.addOrderBy("m.match_id", "ASC");
+
     if (includeScores) {
         q.leftJoinAndMapMany(
             "m.scores",
