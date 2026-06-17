@@ -38,6 +38,7 @@ const SUPPORTED_EVENT_TYPES: EventType[] = [
     EventType.SuperQualifier,
     EventType.Championship,
     EventType.FIRSTChampionship,
+    EventType.Premier,
 ];
 
 export const QUALIFYING_EVENT_TYPES: EventType[] = [
