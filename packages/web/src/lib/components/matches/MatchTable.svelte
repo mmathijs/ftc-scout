@@ -59,7 +59,8 @@
         if (teamCount <= 10) return 2;
         if (teamCount <= 20) return 4;
         if (teamCount <= 40) return 6;
-        return 8;
+        if (teamCount <= 80) return 8;
+        return 16;
     }
     $: allianceCount = allianceCountFromTeams(teamCount);
 
