@@ -64,6 +64,10 @@
     }
     $: allianceCount = allianceCountFromTeams(teamCount);
 
+    if (eventCode === "FPEEUR") {
+        allianceCount = 16;
+    }
+
     let modalShown = false;
     let modalMatch: FullMatchFragment | null;
 
