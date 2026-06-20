@@ -62,11 +62,7 @@
         if (teamCount <= 80) return 8;
         return 16;
     }
-    $: allianceCount = allianceCountFromTeams(teamCount);
-
-    if (eventCode === "FPEEUR") {
-        allianceCount = 16;
-    }
+    $: allianceCount = eventCode === "FPEEUR" ? 16 : allianceCountFromTeams(teamCount);
 
     let modalShown = false;
     let modalMatch: FullMatchFragment | null;
