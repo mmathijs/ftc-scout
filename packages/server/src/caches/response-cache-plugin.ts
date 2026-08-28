@@ -4,6 +4,7 @@ import crypto from "crypto";
 import { TaggedResponseCache } from "./tagged-cache";
 import { onCacheInvalidation } from "./invalidate";
 import { collectCacheTags } from "./tags";
+import { QueryAnalytics } from "../db/entities/QueryAnalytics";
 
 interface CacheControlHint {
     maxAge?: number;
@@ -108,6 +109,8 @@ export function responseCachePlugin(cache: TaggedResponseCache): ApolloServerPlu
                         headers.set("cache-control", `public, max-age=${edgeTtl}`);
                         headers.set("x-cache", "HIT");
 
+                        QueryAnalytics.save({ queryName: operationName!, cached: true });
+
                         return {
                             body: {
                                 kind: "single" as const,
@@ -131,7 +134,15 @@ export function responseCachePlugin(cache: TaggedResponseCache): ApolloServerPlu
                 },
 
                 async willSendResponse(requestContext: GraphQLRequestContext<any>) {
-                    if (!shouldCache || !cacheKey || !operationName || cachedResponse) {
+                    if (cachedResponse) {
+                        return;
+                    }
+
+                    if (operationName && operationName != "IntrospectionQuery") {
+                        QueryAnalytics.save({ queryName: operationName, cached: false });
+                    }
+
+                    if (!shouldCache || !cacheKey) {
                         return;
                     }
 
