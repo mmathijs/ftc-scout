@@ -7,6 +7,7 @@
     import { afterNavigate, beforeNavigate } from "$app/navigation";
     import { historyTraversal } from "$lib/graphql/getData";
     import { sendAnalyticsRequest } from "./analytics";
+    import ChangelogNotice from "$lib/components/nav/ChangelogNotice.svelte";
 
     if (browser) {
         // Svelte uses window.scrollTo to emulate the scroll resetting when navigation. However we
@@ -47,6 +48,7 @@
     <slot />
 </div>
 
+<ChangelogNotice />
 <OfflineNotice />
 <PullToRefresh />
 
