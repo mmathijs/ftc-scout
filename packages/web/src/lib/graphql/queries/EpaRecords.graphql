@@ -4,6 +4,7 @@ query EpaRecords($season: Int!, $sortDir: SortDir, $skip: Int!, $take: Int!) {
         offset
         data {
             epa
+            opr
             matchesPlayed
             rank
             team {
