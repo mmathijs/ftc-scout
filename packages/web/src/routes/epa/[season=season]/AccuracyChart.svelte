@@ -12,6 +12,7 @@
     import { faExpand, faMagnifyingGlassMinus } from "@fortawesome/free-solid-svg-icons";
     import Fa from "svelte-fa";
     import Modal from "$lib/components/Modal.svelte";
+    import { browser } from "$app/environment";
     import { formatMetricValue, metricLabel, type Metric } from "./stat-options";
 
     Chart.register(CategoryScale, LinearScale, LineController, LineElement, PointElement, Tooltip);
@@ -55,8 +56,10 @@
 
     // The site defines its theme variables on `body` (see static/css/global.css), not `:root` -
     // custom properties only cascade down to descendants, so reading them from `documentElement`
-    // (an ancestor of body) would silently return "".
+    // (an ancestor of body) would silently return "". The server has no styles: the charts are
+    // drawn in the browser.
     function cssVar(name: string): string {
+        if (!browser) return "";
         return getComputedStyle(document.body).getPropertyValue(name).trim();
     }
 
