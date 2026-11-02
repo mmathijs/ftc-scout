@@ -17,6 +17,7 @@ import { LeagueTeam } from "./entities/LeagueTeam";
 import { LeagueRankingSchemas } from "./entities/dyn/league-ranking";
 import { BestName } from "./entities/BestName";
 import { AdvancementScore } from "./entities/AdvancementScore";
+import { EventPitMap } from "./entities/EventPitMap";
 
 export const DEV_ENTITIES: MixedList<string | Function | EntitySchema<any>> = [FtcApiReq];
 
@@ -31,6 +32,7 @@ export const ENTITIES: MixedList<string | Function | EntitySchema<any>> = [
     Match,
     TeamMatchParticipation,
     AdvancementScore,
+    EventPitMap,
     ...Object.values(MatchScoreSchemas),
     ...Object.values(TeamEventParticipationSchemas),
     ...Object.values(LeagueRankingSchemas),
