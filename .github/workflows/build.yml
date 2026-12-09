@@ -211,4 +211,4 @@ jobs:
           while read -r tag; do
             if [ -n "$tag" ]; then args+=(--tag "$tag"); fi
           done <<< "$TAGS"
-          echo docker buildx imagetools create "${args[@]}" "$IMAGE:sha-$GITHUB_SHA" 
+          docker buildx imagetools create "${args[@]}" "$IMAGE:sha-$GITHUB_SHA" 
