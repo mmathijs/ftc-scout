@@ -33,6 +33,7 @@ import { newMatchesKey, publishToAllWorkers } from "../../graphql/resolvers/pubs
 import { refreshQuickStatsMaterializedView } from "../quickstats-materialized-view";
 import { invalidateEvents } from "../../caches/event";
 import { invalidateTeams } from "../../caches/team";
+import { computeAdvancementForEvents } from "./compute-advancement";
 
 const IGNORED_MATCHES = [
     //cSpell:disable
@@ -56,6 +57,7 @@ export async function loadAllMatches(season: Season, loadType: LoadType) {
 
     let events = await eventsToFetch(season, loadType);
     let leaguesToRecompute: LeagueIdentifier[] = [];
+    let advancementToRecompute = new Set<string>();
 
     console.info(`Got ${events.length} events to fetch.`);
 
@@ -146,6 +148,10 @@ export async function loadAllMatches(season: Season, loadType: LoadType) {
                 invalidateTeams(allTeams);
             }
 
+            if (season >= Season.Decode && updatedMatches.length > 0) {
+                advancementToRecompute.add(event.code);
+            }
+
             console.info(`Loaded ${i + 1}/${events.length}.`);
         } catch (e) {
             console.error(`Loaded ${i + 1}/${events.length} !!! ERROR !!!`);
@@ -158,6 +164,8 @@ export async function loadAllMatches(season: Season, loadType: LoadType) {
     }
 
     await recomputeLeagues(season, leaguesToRecompute);
+
+    await computeAdvancementForEvents(season, [...advancementToRecompute]);
 
     await DataHasBeenLoaded.create({
         season,
