@@ -20,6 +20,7 @@ query EventPage($season: Int!, $code: String!) {
             team {
                 number
                 name
+                avatar
                 location {
                     city
                     state
@@ -55,12 +56,45 @@ query EventPage($season: Int!, $code: String!) {
             team {
                 number
                 name
+                avatar
             }
         }
         relatedEvents {
             season
             code
             name
+        }
+        leagueRankings {
+            league {
+                season
+                code
+                name
+                remote
+                regionCode
+                parentLeagueCode
+                parentLeagueName
+                location
+            }
+            teams {
+                season
+                leagueCode
+                regionCode
+                teamNumber
+                avgRp
+                team {
+                    number
+                    name
+                    avatar
+                    location {
+                        city
+                        state
+                        country
+                    }
+                }
+                stats {
+                    ...FullStats
+                }
+            }
         }
     }
 }
