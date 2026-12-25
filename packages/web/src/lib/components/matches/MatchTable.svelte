@@ -160,7 +160,7 @@
                         {season}
                         {timeZone}
                         {focusedTeam}
-                        teamCount={roundRobinAllianceCount}
+                        allianceCount={roundRobinAllianceCount}
                         zebraStripe={i % 2 == 1}
                         {showNonPenaltyScores}
                     />
