@@ -101,9 +101,16 @@
     $: finalsDelays = getDelayForMatches(finals);
     $: doubleElimDelays = getDelayForMatches(doubleElim);
     $: semisDelays = getDelayForMatches(semis);
+    $: roundRobinDelays = getDelayForMatches(roundRobin);
 
     $: activeDelayMs = (() => {
-        for (const map of [qualsDelays, finalsDelays, doubleElimDelays, semisDelays]) {
+        for (const map of [
+            qualsDelays,
+            finalsDelays,
+            doubleElimDelays,
+            semisDelays,
+            roundRobinDelays,
+        ]) {
             if (map.size > 0) return map.values().next().value as number;
         }
         return null;
@@ -261,6 +268,7 @@
                         allianceCount={roundRobinAllianceCount}
                         zebraStripe={i % 2 == 1}
                         {showNonPenaltyScores}
+                        delayMs={showPredicted ? roundRobinDelays.get(match.id) ?? null : null}
                     />
                 {/each}
                 {#if semis.length}
