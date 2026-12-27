@@ -1,6 +1,9 @@
 <script lang="ts" context="module">
     export const SHOW_MATCH_SCORE = {};
     export type ShowMatchFn = (match: FullMatchFragment) => void;
+    export const SHOW_MATCH_VIDEO = {};
+    export type ShowMatchVideoFn = (match: FullMatchFragment) => void;
+    export const SHOW_EVENT_HAS_VIDEOS = {};
 </script>
 
 <script lang="ts">
@@ -17,7 +20,9 @@
     import RemoteMatches from "./RemoteMatches.svelte";
     import { page } from "$app/stores";
     import ScoreModal from "./score-modal/ScoreModal.svelte";
+    import VideoModal from "./VideoModal.svelte";
     import { setContext } from "svelte";
+    import { writable } from "svelte/store";
     import { queryParam } from "../../util/search-params/search-params";
     import { faHeart, faHeartBroken } from "@fortawesome/free-solid-svg-icons";
     import { faHeart as faHeartOutline } from "@fortawesome/free-regular-svg-icons";
@@ -47,6 +52,8 @@
         .filter((m) => m.tournamentLevel == TournamentLevel.Finals)
         .sort(matchSorter);
     $: doubleElim = matches.filter((m) => m.tournamentLevel == TournamentLevel.DoubleElim);
+    $: roundRobin = matches.filter((m) => m.tournamentLevel == TournamentLevel.RoundRobin);
+    $: hasAnyVideos = matches.some((m) => ((m as any).videos ?? []).length > 0);
 
     $: soloMatches = groupBy(matches, (m) => m.id - (m.id % 1000));
 
@@ -63,8 +70,13 @@
     }
     $: allianceCount = allianceCountFromTeams(teamCount);
 
+    //TODO MAKE THIS DYNAMIC SOMEHOW, the 1 is for team page, keep that
+    $: roundRobinAllianceCount = false ? 1 : 6;
+
     let modalShown = false;
     let modalMatch: FullMatchFragment | null;
+    let videoModalShown = false;
+    let videoModalMatch: FullMatchFragment | null;
 
     function show(match: FullMatchFragment) {
         modalMatch = match;
@@ -72,7 +84,16 @@
         modalShown = true;
     }
 
+    function showVideo(match: FullMatchFragment) {
+        videoModalMatch = match;
+        videoModalShown = true;
+    }
+
     setContext(SHOW_MATCH_SCORE, show);
+    setContext(SHOW_MATCH_VIDEO, showVideo);
+    const eventHasVideos = writable(false);
+    $: eventHasVideos.set(hasAnyVideos);
+    setContext(SHOW_EVENT_HAS_VIDEOS, eventHasVideos);
 
     let modalMatchId = queryParam<[string, number] | null>("scores", {
         encode: (m) => (m ? `${m[0]}-${m[1]}` : null),
@@ -95,6 +116,7 @@
     on:close={() => ($modalMatchId = null)}
 />
 
+<VideoModal bind:shown={videoModalShown} bind:match={videoModalMatch} />
 <table class:remote>
     {#if remote}
         <RemoteMatchTableHeader />
@@ -141,6 +163,22 @@
                         {season}
                         {timeZone}
                         {focusedTeam}
+                        zebraStripe={i % 2 == 1}
+                        {showNonPenaltyScores}
+                    />
+                {/each}
+                {#if roundRobin.length}
+                    <SectionRow name={"Round Robin"} />
+                {/if}
+                <!--TODO Make teamcount alliance count or something-->
+                {#each roundRobin as match, i}
+                    <TradMatchRow
+                        {match}
+                        {eventCode}
+                        {season}
+                        {timeZone}
+                        {focusedTeam}
+                        allianceCount={roundRobinAllianceCount}
                         zebraStripe={i % 2 == 1}
                         {showNonPenaltyScores}
                     />
@@ -203,12 +241,17 @@
 
 {#if showHeartLegend && doubleElim.length > 0}
     <div style:margin-top="var(--md-gap)" style="display: flex; gap: var(--vl-gap)">
-        <div><Fa icon={faHeart} style="color: var(--red-team-color)" /> Elimination Remaining</div>
         <div>
-            <Fa icon={faHeartBroken} style="color: var(--grayed-out-text-color)" /> Lost This Match
+            <Fa icon={faHeart} style="color: var(--red-team-color)" />
+            Elimination Remaining
         </div>
         <div>
-            <Fa icon={faHeartOutline} style="color: var(--grayed-out-text-color)" /> Lost Previous Match
+            <Fa icon={faHeartBroken} style="color: var(--grayed-out-text-color)" />
+            Lost This Match
+        </div>
+        <div>
+            <Fa icon={faHeartOutline} style="color: var(--grayed-out-text-color)" />
+            Lost Previous Match
         </div>
     </div>
 {/if}
@@ -229,9 +272,11 @@
         border-bottom-left-radius: 7px;
         border-bottom-right-radius: 7px;
     }
+
     table tbody :global(tr:last-child) :global(td:first-child) {
         border-bottom-left-radius: 7px;
     }
+
     table tbody :global(tr:last-child) :global(td:last-child) {
         border-bottom-right-radius: 7px;
     }
