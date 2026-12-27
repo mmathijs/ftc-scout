@@ -12,7 +12,9 @@ export const CACHE_REQ = process.env.CACHE_REQ === "1" && IS_DEV;
 
 export const FRONTEND_CODE = process.env.FRONTEND_CODE;
 export const DB_TIMEOUT = +(process.env.DB_TIMEOUT ?? 30_000);
-export const DB_POOL_SIZE = +(process.env.DB_POOL_SIZE ?? 10);
+// pg's default pool max is 10 - too easy to exhaust when a background job (e.g. the EPA full replay)
+// holds a connection for tens of seconds at once, queuing real request traffic behind it.
+export const DB_POOL_SIZE = +(process.env.DB_POOL_SIZE ?? 20);
 export const COMPRESSION = process.env.COMPRESSION !== "0";
 export const WEB_WORKERS = Math.max(1, Math.floor(+(process.env.WEB_WORKERS ?? 1)) || 1);
 

@@ -17,6 +17,7 @@ import { setupRest } from "./rest/setupRest";
 import { createServer } from "http";
 import { WebSocketServer } from "ws";
 import { useServer } from "graphql-ws/lib/use/ws";
+import { ApolloServerPluginUsageReporting } from "@apollo/server/plugin/usageReporting";
 import { ApolloServerPluginDrainHttpServer } from "@apollo/server/plugin/drainHttpServer";
 import { setupSiteMap } from "./sitemap/setupSitemap";
 import { InMemoryLRUCache } from "@apollo/utils.keyvaluecache";
@@ -28,6 +29,33 @@ import {
     dropQuickStatsMaterializedViews,
     rebuildQuickStatsMaterializedViews,
 } from "./db/quickstats-materialized-view";
+
+// Logs GraphQL request timing server-side for queries/mutations/subscriptions.
+const graphqlTimingPlugin = {
+    async requestDidStart(requestContext: { request: { operationName?: string | null } }) {
+        const startedAt = Date.now();
+        const operationName = requestContext.request.operationName ?? "anonymous";
+
+        return {
+            async didResolveOperation(ctx: { operation?: { operation?: string } }) {
+                const operationType = ctx.operation?.operation ?? "unknown";
+                console.info(`[GraphQL] start ${operationType} ${operationName}`);
+            },
+            async willSendResponse(ctx: { operation?: { operation?: string } }) {
+                const operationType = ctx.operation?.operation ?? "unknown";
+                const durationMs = Date.now() - startedAt;
+                console.info(`[GraphQL] done ${operationType} ${operationName} in ${durationMs}ms`);
+            },
+            async didEncounterErrors(ctx: { operation?: { operation?: string } }) {
+                const operationType = ctx.operation?.operation ?? "unknown";
+                const durationMs = Date.now() - startedAt;
+                console.warn(
+                    `[GraphQL] error ${operationType} ${operationName} after ${durationMs}ms`
+                );
+            },
+        };
+    },
+};
 
 export async function syncSchema() {
     await dropQuickStatsMaterializedViews();
@@ -72,6 +100,10 @@ export async function startServer(runSchemaSync: boolean, runApiSync: boolean, s
     const responseCache = new TaggedResponseCache(Math.pow(2, 20) * 100);
     const persistedQueryCache = new SharedPersistedQueryCache(Math.pow(2, 20) * 20);
 
+    let isDev = process.env.NODE_ENV === "development" || !process.env.NODE_ENV;
+
+    let globalVersionBasedOnTime = new Date().getTime().toFixed();
+
     let apolloServer = new ApolloServer({
         introspection: true,
         schema: GQL_SCHEMA,
@@ -85,8 +117,25 @@ export async function startServer(runSchemaSync: boolean, runApiSync: boolean, s
                 footer: false,
                 embed: { runTelemetry: false, endpointIsEditable: false },
             }),
-            responseCachePlugin(responseCache),
             ApolloServerPluginDrainHttpServer({ httpServer }),
+            ...(!isDev
+                ? [
+                      responseCachePlugin(responseCache),
+                      ApolloServerPluginUsageReporting({
+                          generateClientInfo({ request }) {
+                              return {
+                                  clientName:
+                                      request.http?.headers.get("apollographql-client-name") ??
+                                      "MMathijs-FTCSCOUT-SERVER",
+                                  clientVersion:
+                                      request.http?.headers.get("apollographql-client-version") ??
+                                      globalVersionBasedOnTime,
+                              };
+                          },
+                      }),
+                  ]
+                : []),
+            graphqlTimingPlugin,
             {
                 async serverWillStart() {
                     return {
