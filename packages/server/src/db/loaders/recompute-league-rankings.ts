@@ -311,6 +311,11 @@ export async function recomputeLeagueRankings(
         }
     );
 
+    console.log("All match stats (including non-league meets):");
+    console.table(allMatchStats);
+    console.log("League ranking stats (filtered to league meets/tournaments):");
+    console.table(stats);
+
     stats = stats
         .filter((s) => rankedTeams == null || rankedTeams.has(s.teamNumber))
         .sort((a, b) => a.rank - b.rank)
