@@ -81,6 +81,7 @@
     export let focusedTeam: number | null = null;
     export let showNonPenaltyScores = false;
     export let showHeartLegend = true;
+    export let overrideTeamCount: number | null = null;
 
     $: timeZone = event.timezone;
     $: remote = event.remote;
@@ -130,7 +131,8 @@
         if (teamCount <= 80) return 8;
         return 16;
     }
-    $: allianceCount = eventCode === "FPEEUR" ? 16 : allianceCountFromTeams(teamCount);
+    $: allianceCount =
+        eventCode === "FPEEUR" ? 16 : allianceCountFromTeams(overrideTeamCount ?? teamCount);
 
     //TODO MAKE THIS DYNAMIC SOMEHOW, the 1 is for team page, keep that
     $: roundRobinAllianceCount = false ? 1 : 6;
