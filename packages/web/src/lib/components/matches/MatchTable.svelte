@@ -1,6 +1,9 @@
 <script lang="ts" context="module">
     export const SHOW_MATCH_SCORE = {};
     export type ShowMatchFn = (match: FullMatchFragment) => void;
+    export const SHOW_MATCH_VIDEO = {};
+    export type ShowMatchVideoFn = (match: FullMatchFragment) => void;
+    export const SHOW_EVENT_HAS_VIDEOS = {};
 
     const BREAK_THRESHOLD_MS = 15 * 60 * 1000;
 
@@ -58,7 +61,9 @@
     import RemoteMatches from "./RemoteMatches.svelte";
     import { page } from "$app/stores";
     import ScoreModal from "./score-modal/ScoreModal.svelte";
+    import VideoModal from "./VideoModal.svelte";
     import { setContext } from "svelte";
+    import { writable } from "svelte/store";
     import { queryParam } from "../../util/search-params/search-params";
     import { faHeart, faHeartBroken } from "@fortawesome/free-solid-svg-icons";
     import { faHeart as faHeartOutline } from "@fortawesome/free-regular-svg-icons";
@@ -89,6 +94,7 @@
         .sort(matchSorter);
     $: doubleElim = matches.filter((m) => m.tournamentLevel == TournamentLevel.DoubleElim);
     $: roundRobin = matches.filter((m) => m.tournamentLevel == TournamentLevel.RoundRobin);
+    $: hasAnyVideos = matches.some((m) => ((m as any).videos ?? []).length > 0);
 
     $: qualsDelays = getDelayForMatches(quals);
     $: finalsDelays = getDelayForMatches(finals);
@@ -131,6 +137,8 @@
 
     let modalShown = false;
     let modalMatch: FullMatchFragment | null;
+    let videoModalShown = false;
+    let videoModalMatch: FullMatchFragment | null;
 
     function show(match: FullMatchFragment) {
         modalMatch = match;
@@ -138,7 +146,16 @@
         modalShown = true;
     }
 
+    function showVideo(match: FullMatchFragment) {
+        videoModalMatch = match;
+        videoModalShown = true;
+    }
+
     setContext(SHOW_MATCH_SCORE, show);
+    setContext(SHOW_MATCH_VIDEO, showVideo);
+    const eventHasVideos = writable(false);
+    $: eventHasVideos.set(hasAnyVideos);
+    setContext(SHOW_EVENT_HAS_VIDEOS, eventHasVideos);
 
     let modalMatchId = queryParam<[string, number] | null>("scores", {
         encode: (m) => (m ? `${m[0]}-${m[1]}` : null),
@@ -160,6 +177,8 @@
     bind:match={modalMatch}
     on:close={() => ($modalMatchId = null)}
 />
+
+<VideoModal bind:shown={videoModalShown} bind:match={videoModalMatch} />
 
 {#if activeDelayMs !== null && !remote}
     <div class="delay-bar">
