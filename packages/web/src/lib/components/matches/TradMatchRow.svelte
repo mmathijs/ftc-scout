@@ -1,8 +1,8 @@
 <script lang="ts">
     import {
         Alliance,
-        TournamentLevel,
         type FullMatchFragment,
+        TournamentLevel,
     } from "../../graphql/generated/graphql-operations";
     import { sortTeams } from "../../util/sorters";
     import DeLives from "./DELives.svelte";
@@ -29,7 +29,10 @@
     $: blues = [...blueTeams, ...blueExtras].sort(sortTeams);
 
     $: isDoubleElim = match.tournamentLevel == TournamentLevel.DoubleElim;
-    $: isNewRound = isDoubleElim && checkIsNewRound(match.series, match.matchNum, allianceCount);
+    $: isRoundRobin = match.tournamentLevel == TournamentLevel.RoundRobin;
+    $: isNewRound =
+        (isDoubleElim && checkIsNewRound(match.series, match.matchNum, allianceCount)) ||
+        (isRoundRobin && checkIsNewRoundRobin(match.series, allianceCount));
 
     $: winner = computeWinner(match.scores);
 
@@ -118,6 +121,10 @@
             default:
                 return false;
         }
+    }
+
+    function checkIsNewRoundRobin(series: number, allianceCount: number): boolean {
+        return (series - 1) % (allianceCount / 2) == 0;
     }
 </script>
 
