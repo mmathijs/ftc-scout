@@ -173,7 +173,7 @@
                             },
                         ]}
                         nonForm
-                        style="font-size: inherit; font-weight: 600; width: max-content; max-width: calc(100% - 16px);"
+                        style="font-size: inherit; font-weight: 600; max-width: max-content;"
                     />
                     <span
                         class="help"
@@ -392,8 +392,8 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: var(--sm-gap);
-        margin-bottom: var(--md-gap);
+        gap: var(--lg-pad);
+        margin-bottom: var(--lg-pad);
     }
 
     .wr hr {
@@ -412,7 +412,7 @@
     }
 
     .help {
-        font-size: calc(var(--md-font-size));
+        margin: var(--md-pad);
     }
 
     .sponsor {
