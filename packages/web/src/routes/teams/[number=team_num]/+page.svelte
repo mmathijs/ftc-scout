@@ -39,6 +39,7 @@
     import { SHOW_REMOTE_FOCUS_CTX } from "$lib/components/matches/MatchTeam.svelte";
     import QuickStats from "./QuickStats.svelte";
     import EpaSection from "./EpaSection.svelte";
+    import { trackTeamView } from "../../analytics";
 
     const toSeason = (n: number) => n as Season;
 
@@ -59,6 +60,10 @@
     });
 
     setContext(SHOW_REMOTE_FOCUS_CTX, false);
+
+    $: if (team) {
+        trackTeamView(team.number, $season.toString());
+    }
 </script>
 
 <Head

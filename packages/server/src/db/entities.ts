@@ -22,6 +22,7 @@ import { Analytics } from "./entities/Analytics";
 import { League } from "./entities/League";
 import { LeagueTeam } from "./entities/LeagueTeam";
 import { LeagueRankingSchemas } from "./entities/dyn/league-ranking";
+import { QueryAnalytics } from "./entities/QueryAnalytics";
 import { BestName } from "./entities/BestName";
 import { AdvancementScore } from "./entities/AdvancementScore";
 import { Video } from "./entities/Video";
@@ -55,5 +56,6 @@ export const ENTITIES: MixedList<string | Function | EntitySchema<any>> = [
     BestName,
     ApiReq,
     Analytics,
+    QueryAnalytics,
     ...(IS_DEV ? DEV_ENTITIES : []),
 ];

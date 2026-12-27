@@ -46,6 +46,7 @@
     import Pits from "./Pits.svelte";
     import { getMatchScores } from "$lib/components/stats/getMatchScores";
     import type { EventPageQuery } from "$lib/graphql/generated/graphql-operations";
+    import { trackEventView } from "../../../../analytics";
 
     export let data;
 
@@ -187,6 +188,16 @@
         event?.teams?.find((t) => t.teamNumber == focusedTeam) ??
         event?.awards?.find((a) => a.teamNumber == focusedTeam)!;
     setContext(TEAM_CLICK_ACTION_CTX, (t: number) => (focusedTeam = focusedTeam == t ? null : t));
+
+    let _selectedTabForTracking = "";
+
+    $: if (
+        selectedTab !== _selectedTabForTracking &&
+        event &&
+        !(selectedTab === "matches" && (event?.matches?.length ?? 0) == 0)
+    ) {
+        trackEventView(season.toString(), event.code ?? "unknown", selectedTab);
+    }
 
     // $: if (event && !event.remote) watchEvent(event, refresh);
     // onMount(() => {
