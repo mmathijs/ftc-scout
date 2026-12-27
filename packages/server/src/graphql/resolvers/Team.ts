@@ -1,5 +1,5 @@
 import { GraphQLFieldConfig, GraphQLInt, GraphQLObjectType } from "graphql";
-import { dataLoaderResolverList, dataLoaderResolverSingle } from "../utils";
+import { dataLoaderResolver, dataLoaderResolverList, dataLoaderResolverSingle } from "../utils";
 import {
     ALL_SEASONS,
     DESCRIPTORS,
@@ -31,6 +31,14 @@ import { RegionOptionGQL } from "./enums";
 import { DATA_SOURCE } from "../../db/data-source";
 import { Event } from "../../db/entities/Event";
 import { getQuickStatsViewName, quickStatsViewExists } from "../../db/quickstats-materialized-view";
+import { TeamEpaHistory } from "../../db/entities/TeamEpaHistory";
+import { teamEpaRankLoader } from "../../db/loaders/team-epa-loader";
+import { TeamEpa } from "../../db/entities/TeamEpa";
+import { TeamOpr } from "../../db/entities/TeamOpr";
+import {
+    teamEpaCategoryRankLoader,
+    teamEpaCategoryHistoryLoader,
+} from "../../db/loaders/team-epa-category-loader";
 
 const QuickStatGQL = new GraphQLObjectType({
     name: "QuickStat",
@@ -51,6 +59,154 @@ const QuickStatsGQL = new GraphQLObjectType({
         count: IntTy,
     },
 });
+
+type SeasonTeamKey = { season: Season; teamNumber: number };
+
+export const TeamEpaGQL: GraphQLObjectType = new GraphQLObjectType({
+    name: "TeamEpa",
+    fields: () => ({
+        season: IntTy,
+        teamNumber: IntTy,
+        epa: FloatTy,
+        matchesPlayed: IntTy,
+        rank: IntTy,
+        // Cross-referenced against TeamOpr, for pages that want to show both ratings side by side
+        // (e.g. the records page's Rankings tab) without a second round trip.
+        opr: {
+            type: nullTy(FloatTy).type,
+            resolve: dataLoaderResolver<SeasonTeamKey, number | null, SeasonTeamKey, {}, TeamOpr>(
+                (e) => ({ season: e.season, teamNumber: e.teamNumber }),
+                (keys) => TeamOpr.find({ where: keys }),
+                (keys, results) =>
+                    keys.map(
+                        (k) =>
+                            results.find(
+                                (r) => r.season == k.season && r.teamNumber == k.teamNumber
+                            )?.opr ?? null
+                    )
+            ),
+        },
+        team: {
+            type: nn(TeamGQL),
+            resolve: dataLoaderResolverSingle<{ teamNumber: number }, Team, number>(
+                (e) => e.teamNumber,
+                (keys) => Team.find({ where: { number: In(keys) } }),
+                (k, t) => k == t.number
+            ),
+        },
+    }),
+});
+
+export const TeamOprGQL: GraphQLObjectType = new GraphQLObjectType({
+    name: "TeamOpr",
+    fields: () => ({
+        season: IntTy,
+        teamNumber: IntTy,
+        opr: FloatTy,
+        matchesPlayed: IntTy,
+        rank: IntTy,
+        // Cross-referenced against TeamEpa - see TeamEpaGQL.opr's comment.
+        epa: {
+            type: nullTy(FloatTy).type,
+            resolve: dataLoaderResolver<SeasonTeamKey, number | null, SeasonTeamKey, {}, TeamEpa>(
+                (e) => ({ season: e.season, teamNumber: e.teamNumber }),
+                (keys) => TeamEpa.find({ where: keys }),
+                (keys, results) =>
+                    keys.map(
+                        (k) =>
+                            results.find(
+                                (r) => r.season == k.season && r.teamNumber == k.teamNumber
+                            )?.epa ?? null
+                    )
+            ),
+        },
+        team: {
+            type: nn(TeamGQL),
+            resolve: dataLoaderResolverSingle<{ teamNumber: number }, Team, number>(
+                (e) => e.teamNumber,
+                (keys) => Team.find({ where: { number: In(keys) } }),
+                (k, t) => k == t.number
+            ),
+        },
+    }),
+});
+
+// Batched via teamEpaRankLoader - one rank()-window scan per season across a whole tick's
+// teams, not one per team.
+export async function getTeamEpa(teamNumber: number, season: Season) {
+    let res = await teamEpaRankLoader.load(`${season}:${teamNumber}`);
+    if (!res) return null;
+
+    return { season, teamNumber, epa: res.epa, matchesPlayed: res.matchesPlayed, rank: res.rank };
+}
+
+const TeamEpaHistoryGQL = new GraphQLObjectType({
+    name: "TeamEpaHistoryPoint",
+    fields: {
+        season: IntTy,
+        eventCode: StrTy,
+        matchId: IntTy,
+        epa: FloatTy,
+        matchesPlayed: IntTy,
+        matchTime: nullTy(DateTimeTy),
+    },
+});
+
+const TeamEpaCategoryGQL = new GraphQLObjectType({
+    name: "TeamEpaCategory",
+    fields: {
+        season: IntTy,
+        teamNumber: IntTy,
+        category: StrTy,
+        epa: FloatTy,
+        matchesPlayed: IntTy,
+        rank: IntTy,
+    },
+});
+
+async function getTeamEpaCategory(teamNumber: number, season: Season, category: string) {
+    let res = await teamEpaCategoryRankLoader.load(`${season}:${teamNumber}:${category}`);
+    if (!res) return null;
+
+    return {
+        season,
+        teamNumber,
+        category,
+        epa: res.epa,
+        matchesPlayed: res.matchesPlayed,
+        rank: res.rank,
+    };
+}
+
+const TeamEpaGroupGQL = new GraphQLObjectType({
+    name: "TeamEpaGroup",
+    fields: {
+        // Null on seasons with no endgame
+        auto: { type: TeamEpaCategoryGQL },
+        dc: { type: TeamEpaCategoryGQL },
+        eg: { type: TeamEpaCategoryGQL },
+        total: { type: TeamEpaGQL },
+        np: { type: TeamEpaCategoryGQL },
+    },
+});
+
+const TeamEpaGroupHistoryGQL = new GraphQLObjectType({
+    name: "TeamEpaGroupHistory",
+    fields: {
+        auto: { type: list(nn(TeamEpaHistoryGQL)) },
+        dc: { type: list(nn(TeamEpaHistoryGQL)) },
+        eg: { type: list(nn(TeamEpaHistoryGQL)) },
+        total: { type: list(nn(TeamEpaHistoryGQL)) },
+        np: { type: list(nn(TeamEpaHistoryGQL)) },
+    },
+});
+
+async function getTeamEpaCategoryHistory(teamNumber: number, season: Season, category: string) {
+    let rows = await teamEpaCategoryHistoryLoader.load(`${season}:${teamNumber}:${category}`);
+    // Mirrors epaHistory's filter above - matchesPlayed == 0 is the pre-season bootstrap state,
+    // not a real match snapshot.
+    return rows.filter((r) => r.matchesPlayed > 0);
+}
 
 let cachedQSCount: Partial<Record<Season, { count: number; time: number }>> = {};
 let cacheTime = 1000 * 60 * 5; // 5 minutes
@@ -272,6 +428,69 @@ export const TeamGQL: GraphQLObjectType = new GraphQLObjectType({
             ) => {
                 if (ALL_SEASONS.indexOf(season) == -1) throw "invalid season";
                 return getQuickStats(team.number, season, region);
+            },
+        },
+
+        epa: {
+            type: TeamEpaGQL,
+            args: { season: IntTy },
+            resolve: async (team, { season }: { season: Season }) => {
+                if (ALL_SEASONS.indexOf(season) == -1) throw "invalid season";
+                return getTeamEpa(team.number, season);
+            },
+        },
+
+        epaHistory: {
+            type: list(nn(TeamEpaHistoryGQL)),
+            args: { season: IntTy },
+            resolve: async (team, { season }: { season: Season }) => {
+                if (ALL_SEASONS.indexOf(season) == -1) throw "invalid season";
+                return (
+                    TeamEpaHistory.createQueryBuilder("h")
+                        .where("season = :season", { season })
+                        .andWhere("team_number = :teamNumber", { teamNumber: team.number })
+                        // if matches_played == 0 there is no history
+                        .andWhere("matches_played > 0")
+                        .orderBy("matches_played", "ASC")
+                        .getMany()
+                );
+            },
+        },
+
+        epaGroup: {
+            type: TeamEpaGroupGQL,
+            args: { season: IntTy },
+            resolve: async (team, { season }: { season: Season }) => {
+                if (ALL_SEASONS.indexOf(season) == -1) throw "invalid season";
+                let [auto, dc, eg, total, np] = await Promise.all([
+                    getTeamEpaCategory(team.number, season, "auto"),
+                    getTeamEpaCategory(team.number, season, "dc"),
+                    getTeamEpaCategory(team.number, season, "eg"),
+                    getTeamEpa(team.number, season),
+                    getTeamEpaCategory(team.number, season, "np"),
+                ]);
+                return { auto, dc, eg, total, np };
+            },
+        },
+
+        epaGroupHistory: {
+            type: TeamEpaGroupHistoryGQL,
+            args: { season: IntTy },
+            resolve: async (team, { season }: { season: Season }) => {
+                if (ALL_SEASONS.indexOf(season) == -1) throw "invalid season";
+                let [auto, dc, eg, total, np] = await Promise.all([
+                    getTeamEpaCategoryHistory(team.number, season, "auto"),
+                    getTeamEpaCategoryHistory(team.number, season, "dc"),
+                    getTeamEpaCategoryHistory(team.number, season, "eg"),
+                    TeamEpaHistory.createQueryBuilder("h")
+                        .where("season = :season", { season })
+                        .andWhere("team_number = :teamNumber", { teamNumber: team.number })
+                        .andWhere("matches_played > 0")
+                        .orderBy("matches_played", "ASC")
+                        .getMany(),
+                    getTeamEpaCategoryHistory(team.number, season, "np"),
+                ]);
+                return { auto, dc, eg, total, np };
             },
         },
     }),
