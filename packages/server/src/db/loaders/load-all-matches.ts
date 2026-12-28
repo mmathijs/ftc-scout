@@ -161,6 +161,7 @@ export async function loadAllMatches(season: Season, loadType: LoadType) {
             if (stale.matches.ids.length || stale.teps.length) {
                 invalidateEvents(season, [event.code]);
                 invalidateTeams([...stale.matches.teams, ...stale.teps]);
+                invalidateCacheTags([tag.seasonStats(season)]);
             }
 
             let updatedScores = allDbScores.filter((m) => "updatedAt" in m);

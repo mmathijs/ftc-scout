@@ -32,6 +32,7 @@ export async function loadAllEvents(season: Season) {
     if (stale.codes.length) {
         invalidateEvents(season, stale.codes);
         invalidateTeams(stale.teams);
+        invalidateCacheTags([tag.allEvents, tag.seasonStats(season)]);
     }
 
     let changed = dbEvents.filter((e) => "updatedAt" in e).map((e) => e.code);

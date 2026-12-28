@@ -44,6 +44,7 @@ const ROW_FIELDS = new Set([
     "Event.finished",
     "Event.hasMatches",
     "Team.location",
+    "Team.avatar",
 ]);
 
 // Fields with their own resolver ("Event.matches"); the others are columns of the row. Read when
