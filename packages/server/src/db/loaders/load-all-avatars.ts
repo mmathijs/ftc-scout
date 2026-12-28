@@ -5,6 +5,8 @@ import { TeamAvatar } from "../entities/TeamAvatar";
 import { DATA_SOURCE } from "../data-source";
 import { R2_ENABLED, r2Delete, r2Put } from "../../r2";
 import { invalidateTeams } from "../../caches/team";
+import { invalidateCacheTags } from "../../caches/invalidate";
+import { tag } from "../../caches/tags";
 
 const MIN_FRACTION_PRESENT_FOR_REMOVAL = 0.5;
 
@@ -187,7 +189,12 @@ export async function loadAllAvatars() {
 
     let rows = await TeamAvatar.find();
     await mirrorAvatars(rows.filter((a) => !a.mirrored));
-    invalidateTeams(await updateTeamAvatarUrls(rows));
+    let updatedTeams = await updateTeamAvatarUrls(rows);
+    if (updatedTeams.length) {
+        invalidateTeams(updatedTeams);
+        // Team lists show the avatars too
+        invalidateCacheTags([tag.allTeams]);
+    }
     // Last, so no team points at a deleted file.
     await deleteFromR2([...replaced, ...absent].filter((a) => a.mirrored));
 

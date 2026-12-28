@@ -31,6 +31,7 @@ export async function loadFutureEvents(season: Season) {
         if (removed.length) {
             invalidateEvents(season, [code]);
             invalidateTeams(removed);
+            invalidateCacheTags([tag.seasonStats(season)]);
         }
 
         let dbTeps = calculateTeamEventStats(season, code, remote, [], apiTeamNumbers);
