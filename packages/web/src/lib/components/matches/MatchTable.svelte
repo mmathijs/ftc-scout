@@ -1,4 +1,4 @@
-<script lang="ts" context="module">
+<script lang="ts" module>
     export const SHOW_MATCH_SCORE = {};
     export type ShowMatchFn = (match: FullMatchFragment) => void;
     export const SHOW_MATCH_VIDEO = {};
@@ -62,59 +62,78 @@
     import { page } from "$app/stores";
     import ScoreModal from "./score-modal/ScoreModal.svelte";
     import VideoModal from "./VideoModal.svelte";
-    import { setContext } from "svelte";
-    import { writable } from "svelte/store";
+    import { setContext, untrack } from "svelte";
+    import { toStore } from "svelte/store";
     import { queryParam } from "../../util/search-params/search-params";
     import { faHeart, faHeartBroken } from "@fortawesome/free-solid-svg-icons";
     import { faHeart as faHeartOutline } from "@fortawesome/free-regular-svg-icons";
-    import Fa from "svelte-fa";
+    import Fa from "$lib/components/ui/Fa.svelte";
 
-    export let matches: FullMatchFragment[];
-    export let event: {
-        season: number;
-        code: string;
-        started: boolean;
-        published: boolean;
-        timezone: string;
-        remote: boolean;
-    };
-    export let focusedTeam: number | null = null;
-    export let showNonPenaltyScores = false;
-    export let showHeartLegend = true;
-    export let overrideTeamCount: number | null = null;
+    interface Props {
+        matches: FullMatchFragment[];
+        event: {
+            season: number;
+            code: string;
+            started: boolean;
+            published: boolean;
+            timezone: string;
+            remote: boolean;
+        };
+        focusedTeam?: number | null;
+        showNonPenaltyScores?: boolean;
+        showHeartLegend?: boolean;
+        overrideTeamCount?: number | null;
+    }
 
-    $: timeZone = event.timezone;
-    $: remote = event.remote;
-    $: eventCode = event.code;
-    $: season = event.season;
+    let {
+        matches,
+        event,
+        focusedTeam = null,
+        showNonPenaltyScores = false,
+        showHeartLegend = true,
+        overrideTeamCount = null,
+    }: Props = $props();
 
-    $: quals = matches.filter((m) => m.tournamentLevel == TournamentLevel.Quals).sort(matchSorter);
-    $: semis = matches.filter((m) => m.tournamentLevel == TournamentLevel.Semis);
-    $: finals = matches
-        .filter((m) => m.tournamentLevel == TournamentLevel.Finals)
-        .sort(matchSorter);
-    $: doubleElim = matches.filter((m) => m.tournamentLevel == TournamentLevel.DoubleElim);
-    $: roundRobin = matches.filter((m) => m.tournamentLevel == TournamentLevel.RoundRobin);
-    $: hasAnyVideos = matches.some((m) => ((m as any).videos ?? []).length > 0);
+    let timeZone = $derived(event.timezone);
+    let remote = $derived(event.remote);
+    let eventCode = $derived(event.code);
+    let season = $derived(event.season);
 
-    $: qualsDelays = getDelayForMatches(quals);
-    $: finalsDelays = getDelayForMatches(finals);
-    $: doubleElimDelays = getDelayForMatches(doubleElim);
-    $: semisDelays = getDelayForMatches(semis);
-    $: roundRobinDelays = getDelayForMatches(roundRobin);
+    let quals = $derived(
+        matches.filter((m) => m.tournamentLevel == TournamentLevel.Quals).sort(matchSorter)
+    );
+    let semis = $derived(matches.filter((m) => m.tournamentLevel == TournamentLevel.Semis));
+    let finals = $derived(
+        matches.filter((m) => m.tournamentLevel == TournamentLevel.Finals).sort(matchSorter)
+    );
+    let doubleElim = $derived(
+        matches.filter((m) => m.tournamentLevel == TournamentLevel.DoubleElim)
+    );
+    let roundRobin = $derived(
+        matches.filter((m) => m.tournamentLevel == TournamentLevel.RoundRobin)
+    );
+    let hasAnyVideos = $derived(matches.some((m) => ((m as any).videos ?? []).length > 0));
 
-    $: activeDelayMs = (() => {
-        for (const map of [
-            qualsDelays,
-            finalsDelays,
-            doubleElimDelays,
-            semisDelays,
-            roundRobinDelays,
-        ]) {
-            if (map.size > 0) return map.values().next().value as number;
-        }
-        return null;
-    })();
+    let qualsDelays = $derived(getDelayForMatches(quals));
+    let finalsDelays = $derived(getDelayForMatches(finals));
+    let doubleElimDelays = $derived(getDelayForMatches(doubleElim));
+    let semisDelays = $derived(getDelayForMatches(semis));
+    let roundRobinDelays = $derived(getDelayForMatches(roundRobin));
+
+    let activeDelayMs = $derived(
+        (() => {
+            for (const map of [
+                qualsDelays,
+                finalsDelays,
+                doubleElimDelays,
+                semisDelays,
+                roundRobinDelays,
+            ]) {
+                if (map.size > 0) return map.values().next().value as number;
+            }
+            return null;
+        })()
+    );
 
     function formatDelay(ms: number): string {
         const mins = Math.round(Math.abs(ms) / 60000);
@@ -122,14 +141,16 @@
         return ms > 0 ? `~${mins} min behind schedule` : `~${mins} min ahead of schedule`;
     }
 
-    let showPredicted = true;
+    let showPredicted = $state(true);
 
-    $: soloMatches = groupBy(matches, (m) => m.id - (m.id % 1000));
+    let soloMatches = $derived(groupBy(matches, (m) => m.id - (m.id % 1000)));
 
-    $: anySurrogate = matches.some((m) => m.teams.some((t) => t.surrogate));
-    $: anyDq = matches.some((m) => m.teams.some((t) => t.dq));
+    let anySurrogate = $derived(matches.some((m) => m.teams.some((t) => t.surrogate)));
+    let anyDq = $derived(matches.some((m) => m.teams.some((t) => t.dq)));
 
-    $: teamCount = new Set(matches.flatMap((m) => m.teams.map((t) => t.teamNumber))).size;
+    let teamCount = $derived(
+        new Set(matches.flatMap((m) => m.teams.map((t) => t.teamNumber))).size
+    );
     function allianceCountFromTeams(teamCount: number): number {
         if (teamCount <= 0) return 0;
         if (teamCount <= 10) return 2;
@@ -138,16 +159,17 @@
         if (teamCount <= 80) return 8;
         return 16;
     }
-    $: allianceCount =
-        eventCode === "FPEEUR" ? 16 : allianceCountFromTeams(overrideTeamCount ?? teamCount);
+    let allianceCount = $derived(
+        eventCode === "FPEEUR" ? 16 : allianceCountFromTeams(overrideTeamCount ?? teamCount)
+    );
 
     //TODO MAKE THIS DYNAMIC SOMEHOW, the 1 is for team page, keep that
-    $: roundRobinAllianceCount = false ? 1 : 6;
+    let roundRobinAllianceCount = $derived(false ? 1 : 6);
 
-    let modalShown = false;
-    let modalMatch: FullMatchFragment | null;
-    let videoModalShown = false;
-    let videoModalMatch: FullMatchFragment | null;
+    let modalShown = $state(false);
+    let modalMatch: FullMatchFragment | null = $state(null);
+    let videoModalShown = $state(false);
+    let videoModalMatch: FullMatchFragment | null = $state(null);
 
     function show(match: FullMatchFragment) {
         modalMatch = match;
@@ -162,9 +184,10 @@
 
     setContext(SHOW_MATCH_SCORE, show);
     setContext(SHOW_MATCH_VIDEO, showVideo);
-    const eventHasVideos = writable(false);
-    $: eventHasVideos.set(hasAnyVideos);
-    setContext(SHOW_EVENT_HAS_VIDEOS, eventHasVideos);
+    setContext(
+        SHOW_EVENT_HAS_VIDEOS,
+        toStore(() => hasAnyVideos)
+    );
 
     let modalMatchId = queryParam<[string, number] | null>("scores", {
         encode: (m) => (m ? `${m[0]}-${m[1]}` : null),
@@ -175,24 +198,23 @@
         },
         pushState: false,
     });
-    if ($modalMatchId?.[0] == event.code) {
-        let m = matches.find((m) => $modalMatchId?.[1] == m.id);
-        if (m) show(m);
-    }
+    // A link to a match's scores opens them once, when the page loads.
+    untrack(() => {
+        if ($modalMatchId?.[0] == event.code) {
+            let m = matches.find((m) => $modalMatchId?.[1] == m.id);
+            if (m) show(m);
+        }
+    });
 </script>
 
-<ScoreModal
-    bind:shown={modalShown}
-    bind:match={modalMatch}
-    on:close={() => ($modalMatchId = null)}
-/>
+<ScoreModal bind:shown={modalShown} match={modalMatch} onclose={() => ($modalMatchId = null)} />
 
-<VideoModal bind:shown={videoModalShown} bind:match={videoModalMatch} />
+<VideoModal bind:shown={videoModalShown} match={videoModalMatch} />
 
 {#if activeDelayMs !== null && !remote}
     <div class="delay-bar">
-        <div class="delay-status" class:late={activeDelayMs > 0} class:early={activeDelayMs < 0}>
-            <span class="delay-dot" />
+        <div class={["delay-status", { late: activeDelayMs > 0, early: activeDelayMs < 0 }]}>
+            <span class="delay-dot"></span>
             {formatDelay(activeDelayMs)}
         </div>
         <label class="predicted-toggle">
@@ -202,7 +224,7 @@
     </div>
 {/if}
 
-<table class:remote>
+<table class={{ remote }}>
     {#if remote}
         <RemoteMatchTableHeader />
     {:else}
@@ -236,7 +258,7 @@
                         zebraStripe={i % 2 == 1}
                         {allianceCount}
                         {showNonPenaltyScores}
-                        delayMs={showPredicted ? doubleElimDelays.get(match.id) ?? null : null}
+                        delayMs={showPredicted ? (doubleElimDelays.get(match.id) ?? null) : null}
                     />
                 {/each}
                 {#if finals.length}
@@ -251,7 +273,7 @@
                         {focusedTeam}
                         zebraStripe={i % 2 == 1}
                         {showNonPenaltyScores}
-                        delayMs={showPredicted ? finalsDelays.get(match.id) ?? null : null}
+                        delayMs={showPredicted ? (finalsDelays.get(match.id) ?? null) : null}
                     />
                 {/each}
                 {#if roundRobin.length}
@@ -268,7 +290,7 @@
                         allianceCount={roundRobinAllianceCount}
                         zebraStripe={i % 2 == 1}
                         {showNonPenaltyScores}
-                        delayMs={showPredicted ? roundRobinDelays.get(match.id) ?? null : null}
+                        delayMs={showPredicted ? (roundRobinDelays.get(match.id) ?? null) : null}
                     />
                 {/each}
                 {#if semis.length}
@@ -283,7 +305,7 @@
                         {focusedTeam}
                         zebraStripe={i % 2 == 1}
                         {showNonPenaltyScores}
-                        delayMs={showPredicted ? semisDelays.get(match.id) ?? null : null}
+                        delayMs={showPredicted ? (semisDelays.get(match.id) ?? null) : null}
                     />
                 {/each}
                 {#if quals.length && (finals.length || semis.length || doubleElim.length)}
@@ -298,7 +320,7 @@
                         {focusedTeam}
                         zebraStripe={i % 2 == 1}
                         {showNonPenaltyScores}
-                        delayMs={showPredicted ? qualsDelays.get(match.id) ?? null : null}
+                        delayMs={showPredicted ? (qualsDelays.get(match.id) ?? null) : null}
                     />
                 {/each}
             {/if}

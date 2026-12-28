@@ -10,8 +10,9 @@
         type ChartDataset,
     } from "chart.js";
     import { faExpand, faMagnifyingGlassMinus } from "@fortawesome/free-solid-svg-icons";
-    import Fa from "svelte-fa";
+    import Fa from "$lib/components/ui/Fa.svelte";
     import Modal from "$lib/components/Modal.svelte";
+    import type { Attachment } from "svelte/attachments";
     import { browser } from "$app/environment";
     import { formatMetricValue, metricLabel, type Metric } from "./stat-options";
 
@@ -40,11 +41,15 @@
         scoreRmse?: number | null;
     };
 
-    export let series: { key: string; label: string; color: string; points: PointRow[] }[];
-    export let metric: Metric;
+    interface Props {
+        series: { key: string; label: string; color: string; points: PointRow[] }[];
+        metric: Metric;
+    }
 
-    let expanded = false;
-    let charts: Chart[] = [];
+    let { series, metric }: Props = $props();
+
+    let expanded = $state(false);
+    let charts: Chart[] = $state([]);
 
     function formatDate(iso: string): string {
         return new Date(iso).toLocaleDateString(undefined, {
@@ -70,15 +75,17 @@
         return m ? cssVar(m[1]) : color;
     }
 
-    $: allDates = [
-        ...new Set(
-            series.flatMap((s) => s.points.filter((p) => p[metric] != null).map((p) => p.date))
-        ),
-    ].sort();
-    $: hasAnyData = allDates.length >= 2;
+    let allDates = $derived(
+        [
+            ...new Set(
+                series.flatMap((s) => s.points.filter((p) => p[metric] != null).map((p) => p.date))
+            ),
+        ].sort()
+    );
+    let hasAnyData = $derived(allDates.length >= 2);
 
-    $: datasets = series.map(
-        (s): ChartDataset<"line"> => ({
+    let datasets = $derived(
+        series.map((s): ChartDataset<"line"> => ({
             label: s.label,
             borderColor: resolveColor(s.color),
             backgroundColor: resolveColor(s.color),
@@ -90,14 +97,14 @@
                             x: p.date,
                             y: p[metric] as number,
                             matchesConsidered: p.matchesConsidered,
-                        } as any)
+                        }) as any
                 ),
             spanGaps: true,
             borderWidth: 2,
             pointRadius: 2.5,
             pointHoverRadius: 5,
             tension: 0,
-        })
+        }))
     );
 
     function themeColors() {
@@ -167,9 +174,9 @@
         };
     }
 
-    // A Svelte action lifecycle (mount/destroy) matches a canvas' lifecycle exactly, including the
+    // An attachment's lifecycle (mount/destroy) matches a canvas' lifecycle exactly, including the
     // modal's copy which only exists in the DOM while expanded - simpler than tracking it by hand.
-    function chartAction(node: HTMLCanvasElement) {
+    const chartAction: Attachment<HTMLCanvasElement> = (node) => {
         let chart: Chart | null = null;
         let destroyed = false;
         ensureZoomPluginRegistered().then(() => {
@@ -177,30 +184,30 @@
             chart = new Chart(node, buildConfig());
             charts = [...charts, chart];
         });
-        return {
-            destroy() {
-                destroyed = true;
-                if (chart) {
-                    charts = charts.filter((c) => c != chart);
-                    chart.destroy();
-                }
-            },
+        return () => {
+            destroyed = true;
+            if (chart) {
+                charts = charts.filter((c) => c != chart);
+                chart.destroy();
+            }
         };
-    }
+    };
 
     // Data/label/limit updates are applied in place rather than recreating the chart, so changing
     // the source/level/window filters doesn't reset the user's current pan/zoom position.
-    $: if (charts.length) {
-        for (let chart of charts) {
-            chart.data.labels = allDates;
-            chart.data.datasets = datasets;
-            (chart.options.plugins as any).zoom.limits.x = {
-                min: allDates[0],
-                max: allDates[allDates.length - 1],
-            };
-            chart.update();
+    $effect(() => {
+        if (charts.length) {
+            for (let chart of charts) {
+                chart.data.labels = allDates;
+                chart.data.datasets = datasets;
+                (chart.options.plugins as any).zoom.limits.x = {
+                    min: allDates[0],
+                    max: allDates[allDates.length - 1],
+                };
+                chart.update();
+            }
         }
-    }
+    });
 
     function applyThemeColors() {
         if (!charts.length) return;
@@ -222,20 +229,18 @@
         }
     }
 
-    function themeObserverAction(_node: HTMLElement) {
+    const themeObserverAction: Attachment<HTMLElement> = () => {
         let mq = window.matchMedia("(prefers-color-scheme: dark)");
         mq.addEventListener("change", applyThemeColors);
 
         let observer = new MutationObserver(applyThemeColors);
         observer.observe(document.body, { attributes: true, attributeFilter: ["class"] });
 
-        return {
-            destroy() {
-                mq.removeEventListener("change", applyThemeColors);
-                observer.disconnect();
-            },
+        return () => {
+            mq.removeEventListener("change", applyThemeColors);
+            observer.disconnect();
         };
-    }
+    };
 
     function resetZoom() {
         for (let chart of charts) (chart as any).resetZoom();
@@ -247,16 +252,16 @@
         Not enough scored matches yet for a {metricLabel(metric).toLowerCase()} graph.
     </p>
 {:else}
-    <div class="chart-card" use:themeObserverAction>
+    <div class="chart-card" {@attach themeObserverAction}>
         <div class="toolbar">
-            <button type="button" class="icon-btn" on:click={resetZoom} title="Reset zoom">
+            <button type="button" class="icon-btn" onclick={resetZoom} title="Reset zoom">
                 <Fa icon={faMagnifyingGlassMinus} />
                 Reset zoom
             </button>
             <button
                 type="button"
                 class="icon-btn"
-                on:click={() => (expanded = true)}
+                onclick={() => (expanded = true)}
                 title="Full size"
             >
                 <Fa icon={faExpand} />
@@ -264,21 +269,21 @@
             </button>
         </div>
         <div class="chart-wrap">
-            <canvas use:chartAction />
+            <canvas {@attach chartAction}></canvas>
         </div>
         <p class="hint">Scroll or pinch to zoom, drag to pan.</p>
     </div>
 
     <Modal shown={expanded} titleText={metricLabel(metric)} close={() => (expanded = false)}>
         <div class="modal-toolbar">
-            <button type="button" class="icon-btn" on:click={resetZoom} title="Reset zoom">
+            <button type="button" class="icon-btn" onclick={resetZoom} title="Reset zoom">
                 <Fa icon={faMagnifyingGlassMinus} />
                 Reset zoom
             </button>
         </div>
         <div class="chart-wrap expanded">
             {#if expanded}
-                <canvas use:chartAction />
+                <canvas {@attach chartAction}></canvas>
             {/if}
         </div>
     </Modal>

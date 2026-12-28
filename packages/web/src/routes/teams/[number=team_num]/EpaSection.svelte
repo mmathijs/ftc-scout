@@ -3,10 +3,14 @@
     import type { TeamQuery } from "../../../lib/graphql/generated/graphql-operations";
     import { prettyPrintFloat, prettyPrintOrdinal } from "../../../lib/printers/number";
 
-    export let epa: NonNullable<NonNullable<TeamQuery["teamByNumber"]>["epa"]>;
-    export let history: NonNullable<NonNullable<TeamQuery["teamByNumber"]>["epaHistory"]>;
-    export let epaGroup: NonNullable<TeamQuery["teamByNumber"]>["epaGroup"] = null;
-    export let epaGroupHistory: NonNullable<TeamQuery["teamByNumber"]>["epaGroupHistory"] = null;
+    interface Props {
+        epa: NonNullable<NonNullable<TeamQuery["teamByNumber"]>["epa"]>;
+        history: NonNullable<NonNullable<TeamQuery["teamByNumber"]>["epaHistory"]>;
+        epaGroup?: NonNullable<TeamQuery["teamByNumber"]>["epaGroup"];
+        epaGroupHistory?: NonNullable<TeamQuery["teamByNumber"]>["epaGroupHistory"];
+    }
+
+    let { epa, history, epaGroup = null, epaGroupHistory = null }: Props = $props();
 
     type LineKey = "total" | "auto" | "dc" | "np";
     const LINE_LABELS: Record<LineKey, string> = {
@@ -27,23 +31,23 @@
     type CategoryStat = { epa: number; matchesPlayed: number; rank: number };
     type Point = { matchNum: number; epa: number; eventCode: string; matchTime: string | null };
 
-    $: lineStats = {
+    let lineStats = $derived({
         total: epa as CategoryStat,
         auto: (epaGroup?.auto ?? null) as CategoryStat | null,
         dc: (epaGroup?.dc ?? null) as CategoryStat | null,
         eg: (epaGroup?.eg ?? null) as CategoryStat | null,
         np: (epaGroup?.np ?? null) as CategoryStat | null,
-    };
-    $: lineHistories = {
+    });
+    let lineHistories = $derived({
         total: history,
         auto: epaGroupHistory?.auto ?? null,
         dc: epaGroupHistory?.dc ?? null,
         eg: epaGroupHistory?.eg ?? null,
         np: epaGroupHistory?.np ?? null,
-    };
-    $: activeLines = LINE_ORDER.filter((k) => lineStats[k] != null);
+    });
+    let activeLines = $derived(LINE_ORDER.filter((k) => lineStats[k] != null));
 
-    let hidden = new Set<LineKey>();
+    let hidden = $state(new Set<LineKey>());
     function toggleLine(k: LineKey) {
         let next = new Set(hidden);
         if (next.has(k)) {
@@ -55,22 +59,24 @@
         hidden = next;
         hovered = null;
     }
-    $: visibleLines = activeLines.filter((k) => !hidden.has(k));
+    let visibleLines = $derived(activeLines.filter((k) => !hidden.has(k)));
 
-    $: linePoints = Object.fromEntries(
-        activeLines.map((k): [LineKey, Point[]] => [
-            k,
-            (lineHistories[k] ?? []).map((h) => ({
-                matchNum: h.matchesPlayed,
-                epa: h.epa,
-                eventCode: h.eventCode,
-                matchTime: h.matchTime,
-            })),
-        ])
-    ) as Partial<Record<LineKey, Point[]>>;
+    let linePoints = $derived(
+        Object.fromEntries(
+            activeLines.map((k): [LineKey, Point[]] => [
+                k,
+                (lineHistories[k] ?? []).map((h) => ({
+                    matchNum: h.matchesPlayed,
+                    epa: h.epa,
+                    eventCode: h.eventCode,
+                    matchTime: h.matchTime,
+                })),
+            ])
+        ) as Partial<Record<LineKey, Point[]>>
+    );
 
-    $: referencePoints = linePoints.total ?? [];
-    $: pointCount = referencePoints.length;
+    let referencePoints = $derived(linePoints.total ?? []);
+    let pointCount = $derived(referencePoints.length);
 
     const WIDTH = 900;
     const HEIGHT = 280;
@@ -79,14 +85,16 @@
     const PAD_TOP = 16;
     const PAD_BOTTOM = 34;
 
-    $: allEpaValues = visibleLines.flatMap((k) => (linePoints[k] ?? []).map((p) => p.epa));
-    $: minEpa = allEpaValues.length ? Math.min(...allEpaValues) : 0;
-    $: maxEpa = allEpaValues.length ? Math.max(...allEpaValues) : 1;
-    $: range = maxEpa - minEpa || 1;
-    $: yPad = range * 0.1;
+    let allEpaValues = $derived(
+        visibleLines.flatMap((k) => (linePoints[k] ?? []).map((p) => p.epa))
+    );
+    let minEpa = $derived(allEpaValues.length ? Math.min(...allEpaValues) : 0);
+    let maxEpa = $derived(allEpaValues.length ? Math.max(...allEpaValues) : 1);
+    let range = $derived(maxEpa - minEpa || 1);
+    let yPad = $derived(range * 0.1);
     // EPA's axis floor never goes below 0, even if padding would otherwise push it there.
-    $: axisLo = Math.max(0, minEpa - yPad);
-    $: axisHi = maxEpa + yPad;
+    let axisLo = $derived(Math.max(0, minEpa - yPad));
+    let axisHi = $derived(maxEpa + yPad);
 
     function xFor(i: number) {
         if (pointCount <= 1) return PAD_LEFT;
@@ -108,25 +116,29 @@
         return right - bandStart(i);
     }
 
-    $: paths = Object.fromEntries(
-        visibleLines.map((k): [LineKey, string] => [
-            k,
-            (linePoints[k] ?? [])
-                .map((p, i) => `${i == 0 ? "M" : "L"} ${xFor(i)} ${yFor(p.epa)}`)
-                .join(" "),
-        ])
-    ) as Partial<Record<LineKey, string>>;
-
-    $: yTicks = 4;
-    $: yTickValues = Array.from(
-        { length: yTicks + 1 },
-        (_, i) => axisLo + ((axisHi - axisLo) * i) / yTicks
+    let paths = $derived(
+        Object.fromEntries(
+            visibleLines.map((k): [LineKey, string] => [
+                k,
+                (linePoints[k] ?? [])
+                    .map((p, i) => `${i == 0 ? "M" : "L"} ${xFor(i)} ${yFor(p.epa)}`)
+                    .join(" "),
+            ])
+        ) as Partial<Record<LineKey, string>>
     );
 
-    $: xTickCount = Math.min(pointCount, 8);
-    $: xTickIndices = Array.from({ length: xTickCount }, (_, i) =>
-        Math.round((i / Math.max(1, xTickCount - 1)) * (pointCount - 1))
-    ).filter((v, i, arr) => arr.indexOf(v) == i);
+    let yTicks = $state(4);
+
+    let yTickValues = $derived(
+        Array.from({ length: yTicks + 1 }, (_, i) => axisLo + ((axisHi - axisLo) * i) / yTicks)
+    );
+
+    let xTickCount = $derived(Math.min(pointCount, 8));
+    let xTickIndices = $derived(
+        Array.from({ length: xTickCount }, (_, i) =>
+            Math.round((i / Math.max(1, xTickCount - 1)) * (pointCount - 1))
+        ).filter((v, i, arr) => arr.indexOf(v) == i)
+    );
 
     function formatDate(iso: string | null): string {
         if (!iso) return "";
@@ -137,17 +149,18 @@
         });
     }
 
-    let hovered: number | null = null;
+    let hovered: number | null = $state(null);
 
     const BUBBLE_W = 200;
-    $: lastValueY = 36 + (visibleLines.length - 1) * 15;
-    $: dateY = lastValueY + 16;
-    $: bubbleH = dateY + 10;
-    $: bubbleX =
+    let lastValueY = $derived(36 + (visibleLines.length - 1) * 15);
+    let dateY = $derived(lastValueY + 16);
+    let bubbleH = $derived(dateY + 10);
+    let bubbleX = $derived(
         hovered == null
             ? 0
-            : Math.min(Math.max(xFor(hovered) - BUBBLE_W / 2, 2), WIDTH - BUBBLE_W - 2);
-    $: bubbleY =
+            : Math.min(Math.max(xFor(hovered) - BUBBLE_W / 2, 2), WIDTH - BUBBLE_W - 2)
+    );
+    let bubbleY = $derived(
         hovered == null
             ? 0
             : Math.max(
@@ -157,7 +170,8 @@
                       bubbleH -
                       14,
                   2
-              );
+              )
+    );
 </script>
 
 <Card>
@@ -166,19 +180,18 @@
 
     <div class="stats">
         {#each activeLines as k}
-            {@const stat = lineStats[k]}
+            {const stat = $derived(lineStats[k])}
             {#if stat}
                 <button
                     type="button"
-                    class="stat-card"
-                    class:hidden={hidden.has(k)}
+                    class={["stat-card", { hidden: hidden.has(k) }]}
                     style:--line-color={LINE_COLORS[k]}
                     aria-pressed={!hidden.has(k)}
                     title="Toggle {LINE_LABELS[k]} on the graph"
-                    on:click={() => toggleLine(k)}
+                    onclick={() => toggleLine(k)}
                 >
                     <div class="stat-card-label">
-                        <span class="legend-dot" style:background={LINE_COLORS[k]} />
+                        <span class="legend-dot" style:background={LINE_COLORS[k]}></span>
                         {LINE_LABELS[k]}
                     </div>
                     <div class="stat-card-body">
@@ -262,22 +275,22 @@
                     tabindex="0"
                     role="button"
                     aria-label={`Match ${p.matchNum}`}
-                    on:mouseenter={() => (hovered = i)}
-                    on:mouseleave={() => (hovered = null)}
-                    on:focus={() => (hovered = i)}
-                    on:blur={() => (hovered = null)}
+                    onmouseenter={() => (hovered = i)}
+                    onmouseleave={() => (hovered = null)}
+                    onfocus={() => (hovered = i)}
+                    onblur={() => (hovered = null)}
                 />
             {/each}
 
             {#if hovered != null}
-                {@const ref = referencePoints[hovered]}
+                {const ref = $derived(referencePoints[hovered])}
                 <g class="bubble" transform="translate({bubbleX}, {bubbleY})" pointer-events="none">
                     <rect width={BUBBLE_W} height={bubbleH} rx="6" class="bubble-bg" />
                     <text x="10" y="18" class="bubble-line bubble-title">
                         {ref.eventCode} - Match {ref.matchNum}
                     </text>
                     {#each visibleLines as k, li}
-                        {@const y = 36 + li * 15}
+                        {const y = $derived(36 + li * 15)}
                         <rect
                             x="10"
                             y={y - 9}

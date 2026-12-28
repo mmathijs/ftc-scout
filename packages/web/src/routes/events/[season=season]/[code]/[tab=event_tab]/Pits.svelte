@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { getContext, onDestroy, onMount } from "svelte";
+    import { getContext, onDestroy, onMount, untrack } from "svelte";
     import { goto } from "$app/navigation";
     import { CURRENT_SEASON, type Season } from "@ftc-scout/common";
     import { PitMap, type PitMapData, type SimpleTeam, type ThemeOption } from "ftc-embeds/pit-map";
@@ -10,44 +10,22 @@
     import { getDataSync } from "$lib/graphql/getData";
     import { PitMapDocument } from "$lib/graphql/generated/graphql-operations";
 
-    export let season: Season;
-    export let eventCode: string;
-    export let focusedTeam: number | null;
+    interface Props {
+        season: Season;
+        eventCode: string;
+        focusedTeam: number | null;
+    }
+
+    let { season, eventCode, focusedTeam }: Props = $props();
 
     let clickAction = getContext(TEAM_CLICK_ACTION_CTX) as
-        | ((num: number, name: string) => void)
-        | undefined;
-
-    $: pitMapStore = getDataSync(getClient(fetch), PitMapDocument, { season, code: eventCode });
-    $: pitMap = ($pitMapStore?.data?.eventByCode?.pitMap ?? null) as
-        | (PitMapData & { updatedAt: string })
-        | null;
+        ((num: number, name: string) => void) | undefined;
 
     const FOCUS = { cells: 0.5, keepZoom: true, onlyIfHidden: true, flash: false };
 
-    let container: HTMLDivElement;
-    let map: PitMap | null = null;
+    let container: HTMLDivElement | undefined = $state();
+    let map: PitMap | null = $state(null);
     let clickedOnMap: number | null = null;
-
-    // Same colors as the tippy tooltips
-    $: theme = {
-        base: "ftcscout",
-        ...($tippyTheme == "dark"
-            ? {
-                  tooltipBg: "#333333",
-                  tooltipText: "#ffffff",
-                  tooltipMuted: "#d0d0d0",
-                  tooltipBorder: "transparent",
-              }
-            : {
-                  tooltipBg: "#ffffff",
-                  tooltipText: "#26323d",
-                  tooltipMuted: "#5d6773",
-                  tooltipBorder: "rgba(0, 8, 16, 0.15)",
-              }),
-        uiRadius: 4,
-        dimOpacity: 0.55,
-    } satisfies ThemeOption;
 
     function teamHref(number: string) {
         return `/teams/${number}${
@@ -64,7 +42,7 @@
     }
 
     onMount(() => {
-        map = new PitMap(container, {
+        map = new PitMap(container!, {
             theme,
             tooltip,
             highlight: focusedTeam,
@@ -87,16 +65,6 @@
     onDestroy(() => map?.destroy());
 
     let loadedFor: PitMapData | null = null;
-    $: if (map && pitMap && pitMap !== loadedFor) {
-        loadedFor = pitMap;
-        map.setData(pitMap);
-        if (focusedTeam) map.focusTeam(focusedTeam, FOCUS);
-    }
-
-    $: map?.update({ theme });
-
-    // clickedOnMap is read in the function so setting it doesn't re-run this before focusedTeam updates
-    $: if (map) onFocusedTeam(focusedTeam);
 
     function onFocusedTeam(team: number | null) {
         if (!map) return;
@@ -105,13 +73,58 @@
         clickedOnMap = null;
         if (team && !fromMap && map.hasTeam(team)) map.focusTeam(team, FOCUS);
     }
+    let pitMapStore = $derived(
+        getDataSync(getClient(fetch), PitMapDocument, { season, code: eventCode })
+    );
+    let pitMap = $derived(
+        ($pitMapStore?.data?.eventByCode?.pitMap ?? null) as
+            (PitMapData & { updatedAt: string }) | null
+    );
+    // Same colors as the tippy tooltips
+    let theme = $derived({
+        base: "ftcscout",
+        ...($tippyTheme == "dark"
+            ? {
+                  tooltipBg: "#333333",
+                  tooltipText: "#ffffff",
+                  tooltipMuted: "#d0d0d0",
+                  tooltipBorder: "transparent",
+              }
+            : {
+                  tooltipBg: "#ffffff",
+                  tooltipText: "#26323d",
+                  tooltipMuted: "#5d6773",
+                  tooltipBorder: "rgba(0, 8, 16, 0.15)",
+              }),
+        uiRadius: 4,
+        dimOpacity: 0.55,
+    } satisfies ThemeOption);
+    $effect(() => {
+        if (map && pitMap && pitMap !== loadedFor) {
+            loadedFor = pitMap;
+            map.setData(pitMap);
+            if (focusedTeam) map.focusTeam(focusedTeam, FOCUS);
+        }
+    });
+    $effect(() => {
+        map?.update({ theme });
+    });
+    // Only a new focused team runs this (it reads more than that)
+    $effect(() => {
+        if (map) {
+            let team = focusedTeam;
+            untrack(() => onFocusedTeam(team));
+        }
+    });
 </script>
 
 <Loading store={$pitMapStore} checkExists={(d) => !!d.eventByCode?.pitMap}>
-    <p slot="error" class="empty">No pit map has been published for this event.</p>
+    {#snippet error()}
+        <p class="empty">No pit map has been published for this event.</p>
+    {/snippet}
 </Loading>
 
-<div class="pit-map" class:hidden={!pitMap} bind:this={container} />
+<div class={["pit-map", { hidden: !pitMap }]} bind:this={container}></div>
 
 {#if pitMap}
     <p class="note">

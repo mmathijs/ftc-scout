@@ -1,4 +1,4 @@
-<script lang="ts" context="module">
+<script lang="ts" module>
     import { writable } from "svelte/store";
     import { browser } from "$app/environment";
     import { parse, serialize } from "cookie";
@@ -33,11 +33,15 @@
 <script lang="ts">
     import Modal from "../Modal.svelte";
 
-    $: lastSeenIndex = browser
-        ? CHANGELOG.findIndex((e) => e.id == parse(document.cookie)[CHANGELOG_SEEN_COOKIE_NAME])
-        : -1;
+    let lastSeenIndex = $derived(
+        browser
+            ? CHANGELOG.findIndex((e) => e.id == parse(document.cookie)[CHANGELOG_SEEN_COOKIE_NAME])
+            : -1
+    );
 
-    $: newEntries = lastSeenIndex > 0 ? CHANGELOG.slice(0, lastSeenIndex) : CHANGELOG.slice(0, 1);
+    let newEntries = $derived(
+        lastSeenIndex > 0 ? CHANGELOG.slice(0, lastSeenIndex) : CHANGELOG.slice(0, 1)
+    );
 
     function dismiss() {
         $shown = false;
@@ -47,7 +51,7 @@
 
 <Modal
     bind:shown={$shown}
-    titleText={newEntries.length > 1 ? "What's new" : newEntries[0]?.title ?? "What's new"}
+    titleText={newEntries.length > 1 ? "What's new" : (newEntries[0]?.title ?? "What's new")}
     close={dismiss}
 >
     <div class="entries">
@@ -66,9 +70,9 @@
         {/each}
     </div>
 
-    <svelte:fragment slot="actions">
-        <a class="cta" href="/changelog" on:click={dismiss}>See the full changelog</a>
-    </svelte:fragment>
+    {#snippet actions()}
+        <a class="cta" href="/changelog" onclick={dismiss}>See the full changelog</a>
+    {/snippet}
 </Modal>
 
 <style>

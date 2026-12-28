@@ -11,7 +11,11 @@ function keepPageImports(): Plugin {
             if (!/\.svelte-kit\/generated\/client(-optimized)?\/app\.js$/.test(id.split("?")[0])) {
                 return;
             }
-            let out = code.replace(/\(\) => import\(('[^']+')\)/g, "kept(() => import($1))");
+            // Only loaders that are just the import: Kit 2 also has `() => import(...).then(...)`.
+            let out = code.replace(
+                /\(\) => import\(('[^']+')\)(?!\s*\.)/g,
+                "kept(() => import($1))"
+            );
             if (out == code) return;
             let kept =
                 "const kept = (load) => { let p; " +
@@ -23,17 +27,18 @@ function keepPageImports(): Plugin {
 
 export default defineConfig((mode) => ({
     ssr: {
-        noExternal: ["@graphql-typed-document-node/core", "three"],
+        noExternal: ["@graphql-typed-document-node/core", "three", "@apollo/client"],
     },
     optimizeDeps: {
         // Linked package, so changes show up in dev.
-        exclude: ["@graphql-typed-document-node/core", "svelte-fa", "ftc-embeds"],
-        esbuildOptions: {
-            target: "safari14",
+        exclude: ["@graphql-typed-document-node/core", "ftc-embeds"],
+        rolldownOptions: {
+            transform: { target: "safari14" },
         },
     },
-    build: {
-        target: ["es2020", "safari14"],
+    environments: {
+        // Only the browser build: the server build keeps the Node target SvelteKit gives it.
+        client: { build: { target: ["es2020", "safari14"] } },
     },
     // Resolves importing common.
     resolve: {

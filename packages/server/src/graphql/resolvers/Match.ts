@@ -150,7 +150,7 @@ export const MatchGQL: GraphQLObjectType = new GraphQLObjectType({
 });
 
 export function singleSeasonScoreAwareMatchLoader<
-    K extends { eventSeason: Season } & FindOptionsWhere<Match>
+    K extends { eventSeason: Season } & FindOptionsWhere<Match>,
 >(
     keys: K[],
     info: GraphQLResolveInfo[],

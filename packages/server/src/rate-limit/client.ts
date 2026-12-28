@@ -26,8 +26,8 @@ function header(req: IncomingMessage, name: string): string | undefined {
 
 function compareSecretKeyTimingSafe(given: string | undefined, secret: string): boolean {
     if (!secret || !given) return false;
-    let a = Buffer.from(given);
-    let b = Buffer.from(secret);
+    let a = new TextEncoder().encode(given);
+    let b = new TextEncoder().encode(secret);
     return a.length == b.length && timingSafeEqual(a, b);
 }
 

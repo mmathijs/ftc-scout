@@ -1,4 +1,4 @@
-<script lang="ts" context="module">
+<script lang="ts" module>
     import {
         Color,
         NonRankStatColumn,
@@ -128,32 +128,49 @@
     >["leagueRankings"][number]["teams"][number];
     type DataTy = EventTeam | LeagueRankingEntry;
 
-    export let season: Season;
-    export let remote: boolean;
-    export let eventName: string;
-    export let data: DataTy[];
-    export let focusedTeam: number | null;
-    export let saveIdOverride: string | null = null;
-    export let leagueMode: boolean = false;
-    /** The event's matches, for the strength of schedule. */
-    export let matches: FullMatchFragment[] = [];
-    export let eventCode: string = "";
+    interface Props {
+        season: Season;
+        remote: boolean;
+        eventName: string;
+        data: DataTy[];
+        focusedTeam: number | null;
+        saveIdOverride?: string | null;
+        leagueMode?: boolean;
+        /** The event's matches, for the strength of schedule. */
+        matches?: FullMatchFragment[];
+        eventCode?: string;
+    }
 
-    $: descriptor = DESCRIPTORS[season];
+    let {
+        season,
+        remote,
+        eventName,
+        data,
+        focusedTeam,
+        saveIdOverride = null,
+        leagueMode = false,
+        matches = [],
+        eventCode = "",
+    }: Props = $props();
 
-    $: sos =
+    let descriptor = $derived(DESCRIPTORS[season]);
+
+    let sos = $derived(
         leagueMode || remote
             ? new Map<number, Sos>()
             : scheduleStrength(
                   matches,
                   new Map(data.map((t) => [t.teamNumber, eventEpa(t)])),
                   `${season} ${eventCode}`
-              );
-    $: rows = sos.size ? data.map((t) => ({ ...t, sos: sos.get(t.teamNumber) ?? null })) : data;
-    $: baseStats = getTepStatSet(season, remote, leagueMode);
-    $: stats = sos.size ? withSos(baseStats) : baseStats;
-    $: totalPoints = descriptor.pensSubtract || remote ? "totalPoints" : "totalPointsNp";
-    $: defaultStats = [
+              )
+    );
+    let rows = $derived(
+        sos.size ? data.map((t) => ({ ...t, sos: sos.get(t.teamNumber) ?? null })) : data
+    );
+    let baseStats = $derived(getTepStatSet(season, remote, leagueMode));
+    let stats = $derived(sos.size ? withSos(baseStats) : baseStats);
+    let totalPoints = $derived(descriptor.pensSubtract || remote ? "totalPoints" : "totalPointsNp");
+    let defaultStats = $derived([
         "eventRank",
         "team",
         "rankingScore",
@@ -166,17 +183,17 @@
         "totalPointsEpa",
         totalPoints + "Max",
         ...(sos.size ? ["sos"] : []),
-    ];
+    ]);
 
-    $: defaultSaveId = `eventPageTep${season}${remote ? "Remote" : "Trad"}${
-        leagueMode ? "League" : ""
-    }`;
-    $: saveId = saveIdOverride ?? defaultSaveId;
+    let defaultSaveId = $derived(
+        `eventPageTep${season}${remote ? "Remote" : "Trad"}${leagueMode ? "League" : ""}`
+    );
+    let saveId = $derived(saveIdOverride ?? defaultSaveId);
 
-    $: underscoreEventName = eventName.replace(" ", "_");
-    $: filename = `${season}_${underscoreEventName}_Team_Stats`;
-    $: title = `${season} ${eventName} Team Stats`;
-    $: csv = { filename, title };
+    let underscoreEventName = $derived(eventName.replace(" ", "_"));
+    let filename = $derived(`${season}_${underscoreEventName}_Team_Stats`);
+    let title = $derived(`${season} ${eventName} Team Stats`);
+    let csv = $derived({ filename, title });
 </script>
 
 <LocalStatTableControls

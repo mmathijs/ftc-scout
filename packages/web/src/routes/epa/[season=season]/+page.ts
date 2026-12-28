@@ -5,7 +5,7 @@ import { getClient } from "$lib/graphql/client";
 import { EpaPredictionStatsDocument } from "$lib/graphql/generated/graphql-operations";
 import { STAT_DAYS_EC_DC, STAT_LEVEL_EC_DC, STAT_WINDOW_EC_DC } from "./stat-options";
 
-export const load: PageLoad = ({ fetch, params, url }) => {
+export const load: PageLoad = async ({ fetch, params, url }) => {
     let season = +params.season as Season;
 
     let level = STAT_LEVEL_EC_DC.decode(url.searchParams.get("stat-level"));
@@ -18,7 +18,7 @@ export const load: PageLoad = ({ fetch, params, url }) => {
         // Always fetches all three predictors - cheap (a season's worth of day-buckets is at
         // most a few hundred rows each) and lets the chart toggle which lines to show without
         // a refetch.
-        epaPredictionStatsData: getData(client, EpaPredictionStatsDocument, {
+        epaPredictionStatsData: await getData(client, EpaPredictionStatsDocument, {
             season,
             level,
             window,

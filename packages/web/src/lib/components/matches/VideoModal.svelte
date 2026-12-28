@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { createEventDispatcher } from "svelte";
+    import { untrack } from "svelte";
     import type { FullMatchFragment } from "../../graphql/generated/graphql-operations";
     import Modal from "../Modal.svelte";
 
@@ -10,26 +10,17 @@
         official: boolean;
     };
 
-    export let shown = false;
-    export let match: FullMatchFragment | null = null;
-
-    let dispatch = createEventDispatcher();
-    let selectedVideoIndex = 0;
-    let lastMatchKey: string | null = null;
-
-    $: videos = ((match as any)?.videos ?? []) as MatchVideo[];
-    $: matchKey = match ? `${match.eventCode}-${match.id}` : null;
-    $: if (matchKey !== lastMatchKey) {
-        lastMatchKey = matchKey;
-        selectedVideoIndex = videos.findIndex((v) => v.official);
-        if (selectedVideoIndex < 0) selectedVideoIndex = 0;
+    interface Props {
+        shown?: boolean;
+        match?: FullMatchFragment | null;
+        onclose?: (() => void) | undefined;
     }
-    $: selectedVideo = videos[selectedVideoIndex] ?? null;
-    $: embedUrl = selectedVideo ? getEmbedUrl(selectedVideo.url) : null;
+
+    let { shown = $bindable(false), match = null, onclose }: Props = $props();
 
     function close() {
         shown = false;
-        dispatch("close");
+        onclose?.();
     }
 
     function selectVideo(index: number) {
@@ -67,6 +58,21 @@
             return rawUrl;
         }
     }
+    let videos = $derived(((match as any)?.videos ?? []) as MatchVideo[]);
+    let matchKey = $derived(match ? `${match.eventCode}-${match.id}` : null);
+    // The official video (else the first) is chosen again only when another match is opened,
+    // not when this one's data is refreshed.
+    let selectedVideoIndex = $derived.by(() => {
+        void matchKey;
+        return untrack(() =>
+            Math.max(
+                0,
+                videos.findIndex((v) => v.official)
+            )
+        );
+    });
+    let selectedVideo = $derived(videos[selectedVideoIndex] ?? null);
+    let embedUrl = $derived(selectedVideo ? getEmbedUrl(selectedVideo.url) : null);
 </script>
 
 {#if match && videos.length}
@@ -83,8 +89,8 @@
                     {#each videos as video, index}
                         <button
                             type="button"
-                            class:selected={selectedVideoIndex == index}
-                            on:click={() => selectVideo(index)}
+                            class={{ selected: selectedVideoIndex == index }}
+                            onclick={() => selectVideo(index)}
                         >
                             {video.title}
                         </button>
@@ -101,7 +107,7 @@
                             allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
                             allowfullscreen
                             referrerpolicy="strict-origin-when-cross-origin"
-                        />
+                        ></iframe>
                         {#if embedUrl == selectedVideo.url}
                             <a href={selectedVideo.url} target="_blank" rel="noreferrer">
                                 Open original video

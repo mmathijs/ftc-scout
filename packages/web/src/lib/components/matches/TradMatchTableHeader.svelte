@@ -3,15 +3,15 @@
     import { readable, type Readable } from "svelte/store";
     import { SHOW_EVENT_HAS_VIDEOS } from "./MatchTable.svelte";
     import { faCirclePlay } from "@fortawesome/free-regular-svg-icons";
-    import Fa from "svelte-fa";
+    import Fa from "$lib/components/ui/Fa.svelte";
 
     const hasVideos =
         getContext<Readable<boolean> | undefined>(SHOW_EVENT_HAS_VIDEOS) ?? readable(false);
-    $: eventHasVideos = $hasVideos;
+    let eventHasVideos = $derived($hasVideos);
 </script>
 
 <thead>
-    <tr class:hasVideo={eventHasVideos}>
+    <tr class={{ hasVideo: eventHasVideos }}>
         {#if eventHasVideos}
             <th class="video-col">
                 <button

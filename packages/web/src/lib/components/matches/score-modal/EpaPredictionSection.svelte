@@ -1,22 +1,25 @@
 <script lang="ts">
-    export let epaPrediction: {
-        redScore: number;
-        blueScore: number;
-        redWinProb: number;
-        redSigma: number;
-        blueSigma: number;
-    };
+    interface Props {
+        epaPrediction: {
+            redScore: number;
+            blueScore: number;
+            redWinProb: number;
+            redSigma: number;
+            blueSigma: number;
+        };
+        actualRed?: number | undefined;
+        actualBlue?: number | undefined;
+    }
 
-    export let actualRed: number | undefined = undefined;
-    export let actualBlue: number | undefined = undefined;
-    $: hasActual = actualRed != undefined && actualBlue != undefined;
+    let { epaPrediction, actualRed = undefined, actualBlue = undefined }: Props = $props();
+    let hasActual = $derived(actualRed != undefined && actualBlue != undefined);
 
-    $: pred = epaPrediction;
-    $: redSd = Math.max(pred.redSigma, 1);
-    $: blueSd = Math.max(pred.blueSigma, 1);
+    let pred = $derived(epaPrediction);
+    let redSd = $derived(Math.max(pred.redSigma, 1));
+    let blueSd = $derived(Math.max(pred.blueSigma, 1));
 
-    $: favoredIsRed = pred.redWinProb >= 0.5;
-    $: favoredProb = favoredIsRed ? pred.redWinProb : 1 - pred.redWinProb;
+    let favoredIsRed = $derived(pred.redWinProb >= 0.5);
+    let favoredProb = $derived(favoredIsRed ? pred.redWinProb : 1 - pred.redWinProb);
 
     const WIDTH = 900;
     const HEIGHT = 240;
@@ -30,24 +33,28 @@
     }
 
     // Show 2 SD in the graph
-    $: xMin = Math.min(
-        pred.redScore - 2 * redSd,
-        pred.blueScore - 2 * blueSd,
-        ...(hasActual ? [actualRed!, actualBlue!] : [])
+    let xMin = $derived(
+        Math.min(
+            pred.redScore - 2 * redSd,
+            pred.blueScore - 2 * blueSd,
+            ...(hasActual ? [actualRed!, actualBlue!] : [])
+        )
     );
-    $: xMax = Math.max(
-        pred.redScore + 2 * redSd,
-        pred.blueScore + 2 * blueSd,
-        ...(hasActual ? [actualRed!, actualBlue!] : [])
+    let xMax = $derived(
+        Math.max(
+            pred.redScore + 2 * redSd,
+            pred.blueScore + 2 * blueSd,
+            ...(hasActual ? [actualRed!, actualBlue!] : [])
+        )
     );
-    $: xRange = xMax - xMin || 1;
+    let xRange = $derived(xMax - xMin || 1);
 
     function xFor(score: number) {
         return PAD_LEFT + ((score - xMin) / xRange) * (WIDTH - PAD_LEFT - PAD_RIGHT);
     }
 
     const SAMPLES = 100;
-    $: peakDensity = Math.max(normalPdf(0, 0, redSd), normalPdf(0, 0, blueSd));
+    let peakDensity = $derived(Math.max(normalPdf(0, 0, redSd), normalPdf(0, 0, blueSd)));
 
     function yFor(density: number) {
         let frac = density / (peakDensity || 1);
@@ -87,32 +94,36 @@
         return points.join(" ");
     }
 
-    $: peakX_red = xFor(pred.redScore);
-    $: peakX_blue = xFor(pred.blueScore);
+    let peakX_red = $derived(xFor(pred.redScore));
+    let peakX_blue = $derived(xFor(pred.blueScore));
 
-    $: peakY_red = yFor(normalPdf(0, 0, redSd));
-    $: peakY_blue = yFor(normalPdf(0, 0, blueSd));
+    let peakY_red = $derived(yFor(normalPdf(0, 0, redSd)));
+    let peakY_blue = $derived(yFor(normalPdf(0, 0, blueSd)));
 
-    $: redIsShorter = peakY_red >= peakY_blue;
-    $: redLabelY = redIsShorter ? peakY_red + 28 : peakY_red - 12;
-    $: blueLabelY = redIsShorter ? peakY_blue - 12 : peakY_blue + 28;
+    let redIsShorter = $derived(peakY_red >= peakY_blue);
+    let redLabelY = $derived(redIsShorter ? peakY_red + 28 : peakY_red - 12);
+    let blueLabelY = $derived(redIsShorter ? peakY_blue - 12 : peakY_blue + 28);
 
     // Position text below are above curve to avoid collision
     function leaderEnd(dotY: number, labelY: number): number {
         return labelY < dotY ? labelY + 6 : labelY - 20;
     }
 
-    $: redLeaderEnd = leaderEnd(peakY_red, redLabelY);
-    $: blueLeaderEnd = leaderEnd(peakY_blue, blueLabelY);
+    let redLeaderEnd = $derived(leaderEnd(peakY_red, redLabelY));
+    let blueLeaderEnd = $derived(leaderEnd(peakY_blue, blueLabelY));
 
-    $: actualX_red = hasActual ? xFor(actualRed!) : 0;
-    $: actualX_blue = hasActual ? xFor(actualBlue!) : 0;
+    let actualX_red = $derived(hasActual ? xFor(actualRed!) : 0);
+    let actualX_blue = $derived(hasActual ? xFor(actualBlue!) : 0);
 
-    $: actualRedLabelY = HEIGHT - PAD_BOTTOM + 20;
-    $: actualBlueLabelY = HEIGHT - PAD_BOTTOM + 50;
+    let actualRedLabelY = $derived(HEIGHT - PAD_BOTTOM + 20);
+    let actualBlueLabelY = $derived(HEIGHT - PAD_BOTTOM + 50);
 
-    $: actualRedCurveY = hasActual ? yFor(normalPdf(actualRed!, pred.redScore, redSd)) : 0;
-    $: actualBlueCurveY = hasActual ? yFor(normalPdf(actualBlue!, pred.blueScore, blueSd)) : 0;
+    let actualRedCurveY = $derived(
+        hasActual ? yFor(normalPdf(actualRed!, pred.redScore, redSd)) : 0
+    );
+    let actualBlueCurveY = $derived(
+        hasActual ? yFor(normalPdf(actualBlue!, pred.blueScore, blueSd)) : 0
+    );
 </script>
 
 <div class="section">
@@ -122,9 +133,9 @@
         <span class="pred-line">
             Predicted: <b class="red">{Math.round(pred.redScore)}</b> -
             <b class="blue">{Math.round(pred.blueScore)}</b>
-            (<b class={favoredIsRed ? "red" : "blue"}
-                >{Math.round(favoredProb * 100)}% {favoredIsRed ? "Red" : "Blue"}</b
-            >)
+            (<b class={favoredIsRed ? "red" : "blue"}>
+                {Math.round(favoredProb * 100)}% {favoredIsRed ? "Red" : "Blue"}
+            </b>)
         </span>
         {#if hasActual}
             <span class="actual-line">
@@ -244,8 +255,8 @@
                 (1 - pred.redWinProb) * 100
             )}% blue"
         >
-            <div class="prob-seg prob-seg-red" style="width: {pred.redWinProb * 100}%" />
-            <div class="prob-seg prob-seg-blue" style="width: {(1 - pred.redWinProb) * 100}%" />
+            <div class="prob-seg prob-seg-red" style="width: {pred.redWinProb * 100}%"></div>
+            <div class="prob-seg prob-seg-blue" style="width: {(1 - pred.redWinProb) * 100}%"></div>
         </div>
         <div class="prob-labels">
             <span class="red">{Math.round(pred.redWinProb * 100)}% Red</span>

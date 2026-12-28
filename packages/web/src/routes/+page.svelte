@@ -6,24 +6,30 @@
     import SkeletonRow from "$lib/components/skeleton/SkeletonRow.svelte";
     import { prettyPrintDateRange } from "$lib/printers/dateRange";
     import { faBolt, faHashtag, faQuestionCircle } from "@fortawesome/free-solid-svg-icons";
-    import Fa from "svelte-fa";
+    import Fa from "$lib/components/ui/Fa.svelte";
     import { CURRENT_SEASON } from "@ftc-scout/common";
     import Head from "$lib/components/Head.svelte";
     import { createTippy } from "svelte-tippy";
+    import { fromAction } from "svelte/attachments";
     import { tippyTheme } from "$lib/components/nav/DarkModeToggle.svelte";
     import Sponsor from "$lib/components/nav/Sponsor.svelte";
     import Select from "$lib/components/ui/form/Select.svelte";
     import { visitorGeo } from "$lib/util/geo";
     import { slide } from "svelte/transition";
     import { cubicOut } from "svelte/easing";
+    import type { PageData } from "./$types";
     // import AlertBar from "$lib/components/nav/AlertBar.svelte";
 
-    export let data;
-    $: homeStore = data.home;
+    interface Props {
+        data: PageData;
+    }
 
-    $: activeTeamsCount = $homeStore?.data?.activeTeamsCount;
-    $: matchesPlayedCount = $homeStore?.data?.matchesPlayedCount;
-    $: events = $homeStore?.data?.eventsOnDate;
+    let { data }: Props = $props();
+    let homeStore = $derived(data.home);
+
+    let activeTeamsCount = $derived($homeStore?.data?.activeTeamsCount);
+    let matchesPlayedCount = $derived($homeStore?.data?.matchesPlayedCount);
+    let events = $derived($homeStore?.data?.eventsOnDate);
 
     // Today's events closest to the visitor's approximate (IP) location.
     const NEARBY_MAX_KM = 150;
@@ -36,8 +42,8 @@
         return Math.sqrt(x * x + y * y) * 111.195;
     }
 
-    $: geo = $visitorGeo;
-    $: nearbyEvents =
+    let geo = $derived($visitorGeo);
+    let nearbyEvents = $derived(
         geo && events
             ? events
                   .flatMap((e) => {
@@ -48,7 +54,9 @@
                   })
                   .sort((a, b) => a.km - b.km)
                   .slice(0, NEARBY_COUNT)
-            : [];
+            : []
+    );
+
     function countryName(code: string): string {
         try {
             return new Intl.DisplayNames(undefined, { type: "region" }).of(code) ?? code;
@@ -57,15 +65,17 @@
         }
     }
 
-    $: geoLabel = geo
-        ? [geo.city, geo.region, geo.country && countryName(geo.country)]
-              .filter((part, i, all) => part && part != all[i - 1])
-              .join(", ")
-        : "";
+    let geoLabel = $derived(
+        geo
+            ? [geo.city, geo.region, geo.country && countryName(geo.country)]
+                  .filter((part, i, all) => part && part != all[i - 1])
+                  .join(", ")
+            : ""
+    );
 
     // Countries that measure road distances in miles.
     const MILES_COUNTRIES = ["US", "GB", "LR", "MM"];
-    $: useMiles = MILES_COUNTRIES.includes(geo?.country ?? "");
+    let useMiles = $derived(MILES_COUNTRIES.includes(geo?.country ?? ""));
 
     function printDistance(km: number, miles: boolean): string {
         let unit = miles ? "mi" : "km";
@@ -74,12 +84,12 @@
         return value < 10 ? `< 10 ${unit}` : `${value} ${unit}`;
     }
 
-    $: wr = $homeStore?.data.tradWorldRecord;
-    $: wrWithPens = $homeStore?.data.tradWorldRecordWithPenalties;
+    let wr = $derived($homeStore?.data.tradWorldRecord);
+    let wrWithPens = $derived($homeStore?.data.tradWorldRecordWithPenalties);
 
     let tippy = createTippy({});
 
-    let wrMode = "wo-penalties";
+    let wrMode = $state("wo-penalties");
 </script>
 
 <Head title="BETA FTCScout | Advancement + Leagues + QOL features | May be unstable" />
@@ -98,12 +108,16 @@
 
         <div class="infos">
             <a class="info-box" href="/teams">
-                <div class="icon"><Fa icon={faHashtag} /></div>
+                <div class="icon">
+                    <Fa icon={faHashtag} />
+                </div>
                 <b class="count">{activeTeamsCount ?? "..."}</b>
                 <p class="name">Active Teams</p>
             </a>
             <a class="info-box" href="/events/{CURRENT_SEASON}">
-                <div class="icon"><Fa icon={faBolt} /></div>
+                <div class="icon">
+                    <Fa icon={faBolt} />
+                </div>
                 <b class="count">{matchesPlayedCount ?? "..."}</b>
                 <p class="name">Matches Played</p>
             </a>
@@ -148,7 +162,9 @@
                         <li>
                             <a href="/events/{e.season}/{e.code}/matches">
                                 <span>{e.name}</span>
-                                <em class="loc"><Location {...e.location} link={false} /></em>
+                                <em class="loc">
+                                    <Location {...e.location} link={false} />
+                                </em>
                             </a>
                         </li>
                     {/each}
@@ -177,10 +193,10 @@
                     />
                     <span
                         class="help"
-                        use:tippy={{
+                        {@attach fromAction(tippy, () => ({
                             content: `Top score in a FIRST-sponsored event. The "true world record" does not include penalty points, but you can view the penalty-inclusive WR using the dropdown menu.`,
                             theme: $tippyTheme,
-                        }}
+                        }))}
                     >
                         <Fa icon={faQuestionCircle} />
                     </span>
@@ -384,10 +400,6 @@
         flex-direction: column;
     }
 
-    .wr-section + .wr-section {
-        margin-top: var(--lg-gap);
-    }
-
     .wr h2 {
         display: flex;
         align-items: center;
@@ -405,10 +417,6 @@
         font-weight: bold;
         display: block;
         margin-bottom: var(--md-gap);
-    }
-
-    .wr + .wr {
-        margin-top: var(--vl-gap);
     }
 
     .help {

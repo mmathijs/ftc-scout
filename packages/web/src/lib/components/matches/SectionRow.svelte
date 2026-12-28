@@ -3,17 +3,21 @@
     import { readable, type Readable } from "svelte/store";
     import { SHOW_EVENT_HAS_VIDEOS } from "./MatchTable.svelte";
 
-    export let name: string;
+    interface Props {
+        name: string;
+    }
+
+    let { name }: Props = $props();
 
     const hasVideos =
         getContext<Readable<boolean> | undefined>(SHOW_EVENT_HAS_VIDEOS) ?? readable(false);
-    $: eventHasVideos = $hasVideos;
+    let eventHasVideos = $derived($hasVideos);
 </script>
 
-<tr class:eventHasVideos>
-    <td />
-    <td class="red" />
-    <td class="blue" />
+<tr class={{ eventHasVideos }}>
+    <td></td>
+    <td class="red"></td>
+    <td class="blue"></td>
     <td class="name"> <span>{name}</span> </td>
 </tr>
 

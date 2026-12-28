@@ -11,7 +11,7 @@
     import PlaceholderMatchTeam from "./PlaceholderMatchTeam.svelte";
     import { getContext } from "svelte";
     import { readable, type Readable } from "svelte/store";
-    import Fa from "svelte-fa";
+    import Fa from "$lib/components/ui/Fa.svelte";
     import { faCirclePlay } from "@fortawesome/free-regular-svg-icons";
     import {
         SHOW_MATCH_VIDEO,
@@ -19,38 +19,33 @@
         SHOW_EVENT_HAS_VIDEOS,
     } from "./MatchTable.svelte";
 
-    export let match: FullMatchFragment;
-    export let eventCode: string;
-    export let season: number;
-    export let timeZone: string;
-    export let focusedTeam: number | null;
-    export let zebraStripe: boolean;
-    export let showNonPenaltyScores = false;
-    export let allianceCount = 0;
-    export let delayMs: number | null = null;
+    interface Props {
+        match: FullMatchFragment;
+        eventCode: string;
+        season: number;
+        timeZone: string;
+        focusedTeam: number | null;
+        zebraStripe: boolean;
+        showNonPenaltyScores?: boolean;
+        allianceCount?: number;
+        delayMs?: number | null;
+    }
 
-    $: teams = match.teams;
-    $: redTeams = teams.filter((t) => t.alliance == Alliance.Red);
-    $: blueTeams = teams.filter((t) => t.alliance == Alliance.Blue);
-
-    $: redExtras = Array(Math.max(2 - redTeams.length, 0)).fill(Alliance.Red);
-    $: reds = [...redTeams, ...redExtras].sort(sortTeams);
-    $: blueExtras = Array(Math.max(2 - blueTeams.length, 0)).fill(Alliance.Blue);
-    $: blues = [...blueTeams, ...blueExtras].sort(sortTeams);
-
-    $: isDoubleElim = match.tournamentLevel == TournamentLevel.DoubleElim;
-    $: isRoundRobin = match.tournamentLevel == TournamentLevel.RoundRobin;
-    $: isNewRound =
-        (isDoubleElim && checkIsNewRound(match.series, match.matchNum, allianceCount)) ||
-        (isRoundRobin && checkIsNewRoundRobin(match.series, allianceCount));
-
-    $: winner = computeWinner(match.scores);
+    let {
+        match,
+        eventCode,
+        season,
+        timeZone,
+        focusedTeam,
+        zebraStripe,
+        showNonPenaltyScores = false,
+        allianceCount = 0,
+        delayMs = null,
+    }: Props = $props();
 
     let showVideo: ShowMatchVideoFn = getContext(SHOW_MATCH_VIDEO);
     const hasVideos =
         getContext<Readable<boolean> | undefined>(SHOW_EVENT_HAS_VIDEOS) ?? readable(false);
-    $: eventHasVideos = $hasVideos;
-    $: matchHasVideo = ((match as any).videos ?? []).length > 0;
 
     function hasAlreadyLost(series: number, allianceCount: number, alliance: Alliance): boolean {
         switch (allianceCount) {
@@ -142,27 +137,41 @@
     function checkIsNewRoundRobin(series: number, allianceCount: number): boolean {
         return (series - 1) % (allianceCount / 2) == 0;
     }
+    let teams = $derived(match.teams);
+    let redTeams = $derived(teams.filter((t) => t.alliance == Alliance.Red));
+    let blueTeams = $derived(teams.filter((t) => t.alliance == Alliance.Blue));
+    let redExtras = $derived(Array(Math.max(2 - redTeams.length, 0)).fill(Alliance.Red));
+    let reds = $derived([...redTeams, ...redExtras].sort(sortTeams));
+    let blueExtras = $derived(Array(Math.max(2 - blueTeams.length, 0)).fill(Alliance.Blue));
+    let blues = $derived([...blueTeams, ...blueExtras].sort(sortTeams));
+    let isDoubleElim = $derived(match.tournamentLevel == TournamentLevel.DoubleElim);
+    let isRoundRobin = $derived(match.tournamentLevel == TournamentLevel.RoundRobin);
+    let isNewRound = $derived(
+        (isDoubleElim && checkIsNewRound(match.series, match.matchNum, allianceCount)) ||
+            (isRoundRobin && checkIsNewRoundRobin(match.series, allianceCount))
+    );
+    let winner = $derived(computeWinner(match.scores));
+    let eventHasVideos = $derived($hasVideos);
+    let matchHasVideo = $derived(((match as any).videos ?? []).length > 0);
 </script>
 
-<tr
-    class:zebraStripe
-    class:isDoubleElim
-    class:new-round={isNewRound}
-    class:hasVideo={eventHasVideos}
->
+<tr class={{ zebraStripe, isDoubleElim, "new-round": isNewRound, hasVideo: eventHasVideos }}>
     {#if eventHasVideos}
         <td class="video-col">
             {#if matchHasVideo}
                 <button
                     class="play-button"
-                    on:click|stopPropagation={() => showVideo(match)}
+                    onclick={(e) => {
+                        e.stopPropagation();
+                        showVideo(match);
+                    }}
                     aria-label="Show match videos"
                     title="Show match videos"
                 >
                     <Fa icon={faCirclePlay} />
                 </button>
             {:else}
-                <span class="video-placeholder" aria-hidden="true" />
+                <span class="video-placeholder" aria-hidden="true"></span>
             {/if}
         </td>
     {/if}

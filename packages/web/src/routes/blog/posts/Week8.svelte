@@ -3,9 +3,15 @@
 </script>
 
 <BlogTemplate slug="advancement-and-leagues">
-    <svelte:fragment slot="title">Advancement and Leagues Are Here</svelte:fragment>
-    <svelte:fragment slot="author">MMathijs</svelte:fragment>
-    <svelte:fragment slot="date">March 19, 2026</svelte:fragment>
+    {#snippet title()}
+        Advancement and Leagues Are Here
+    {/snippet}
+    {#snippet author()}
+        MMathijs
+    {/snippet}
+    {#snippet date()}
+        March 19, 2026
+    {/snippet}
 
     <p>
         With the 2025-2026 season there is a new advancement system, a lot of effort has been put
@@ -22,9 +28,9 @@
             change as more data comes in.
         </li>
         <li>
-            <b>League rankings tab:</b> All league events now have a league rankings tab showing the
-            current league rankings, with filters to switch between all teams only participating in the
-            particular event or all teams in the league.
+            <b>League rankings tab:</b> All league events now have a league rankings tab showing the current
+            league rankings, with filters to switch between all teams only participating in the particular
+            event or all teams in the league.
         </li>
         <li>
             <b>Preview Tab:</b> View the competition before it happens with a preview tab showing all

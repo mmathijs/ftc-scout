@@ -8,6 +8,13 @@
     import { historyTraversal } from "$lib/graphql/getData";
     import { sendAnalyticsRequest } from "./analytics";
     import ChangelogNotice from "$lib/components/nav/ChangelogNotice.svelte";
+    import "../../static/css/global.css";
+    import "../../static/css/form-reset.css";
+    interface Props {
+        children?: import("svelte").Snippet;
+    }
+
+    let { children }: Props = $props();
 
     if (browser) {
         // Svelte uses window.scrollTo to emulate the scroll resetting when navigation. However we
@@ -42,32 +49,36 @@
 <Navbar />
 <Sidebar />
 
-<!-- Autofocus allows the document to be scrolled immediately without having to click. -->
-<!-- svelte-ignore a11y-autofocus -->
 <div class="app">
     <div id="concontent">
         <div class="beta-warning">
             <p>
                 This is an <strong>unofficial</strong> beta release of
-                <a href="https://ftcscout.org" target="_blank" rel="noopener noreferrer"
-                    >FTC Scout</a
-                >
+                <a href="https://ftcscout.org" target="_blank" rel="noopener noreferrer">
+                    FTC Scout
+                </a>
                 . Report advancement/leagues bugs on
                 <a
                     href="https://github.com/mmathijs/ftc-scout"
                     target="_blank"
-                    rel="noopener noreferrer">GitHub</a
+                    rel="noopener noreferrer"
                 >
+                    GitHub
+                </a>
                 or
                 <a
                     href="https://discordapp.com/users/595972406745628703"
                     target="_blank"
-                    rel="noopener noreferrer">Discord</a
-                >.
+                    rel="noopener noreferrer"
+                >
+                    Discord
+                </a>.
             </p>
         </div>
+        <!-- Autofocus allows the document to be scrolled immediately without having to click. -->
+        <!-- svelte-ignore a11y_autofocus -->
         <div id="content" tabindex="-1" autofocus>
-            <slot />
+            {@render children?.()}
         </div>
     </div>
 </div>
@@ -77,9 +88,6 @@
 <PullToRefresh />
 
 <style>
-    @import "/static/css/global.css";
-    @import "/static/css/form-reset.css";
-
     #content {
         position: relative;
 

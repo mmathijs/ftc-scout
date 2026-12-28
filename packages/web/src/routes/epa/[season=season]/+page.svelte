@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { untrack } from "svelte";
+
     import Card from "$lib/components/Card.svelte";
     import WidthProvider from "$lib/components/WidthProvider.svelte";
     import Head from "$lib/components/Head.svelte";
@@ -29,15 +31,19 @@
     } from "./stat-options";
     import type { PageData } from "./$types";
 
-    export let data: PageData;
+    interface Props {
+        data: PageData;
+    }
 
-    $: accuracyData = data.epaPredictionStatsData;
-    $: seriesPoints = {
+    let { data }: Props = $props();
+
+    let accuracyData = $derived(data.epaPredictionStatsData);
+    let seriesPoints = $derived({
         [PredictionSourceFilter.Epa]: $accuracyData?.data.epa ?? [],
         [PredictionSourceFilter.EpaNp]: $accuracyData?.data.epaNp ?? [],
         [PredictionSourceFilter.Opr]: $accuracyData?.data.opr ?? [],
         [PredictionSourceFilter.WinLoss]: $accuracyData?.data.winLoss ?? [],
-    };
+    });
 
     let statSources = queryParam("stat-source", STAT_SOURCES_EC_DC);
     let statLevel = queryParam("stat-level", STAT_LEVEL_EC_DC);
@@ -45,13 +51,15 @@
     let statDays = queryParam("stat-days", STAT_DAYS_EC_DC);
     let metric = queryParam("metric", METRIC_EC_DC);
 
-    $: series = $statSources.map((source) => ({
-        key: source,
-        label: sourceLabel(source),
-        color: sourceColor(source),
-        points: seriesPoints[source],
-    }));
-    $: anyData = series.some((s) => s.points.length > 0);
+    let series = $derived(
+        $statSources.map((source) => ({
+            key: source,
+            label: sourceLabel(source),
+            color: sourceColor(source),
+            points: seriesPoints[source],
+        }))
+    );
+    let anyData = $derived(series.some((s) => s.points.length > 0));
 
     function toggleSource(source: PredictionSourceFilter, checked: boolean) {
         $statSources = checked
@@ -61,15 +69,21 @@
 
     // WinLoss has no score model, so scoreMae/scoreRmse aren't offered while it's shown - fall
     // back to accuracy if the current metric stops being available after a selection change.
-    $: availableMetrics = metricsAvailableFor($statSources);
-    $: if (!availableMetrics.includes($metric)) $metric = "accuracy";
-
-    $: season = +$page.params.season as Season;
-    let selectedSeason: Season;
-    $: selectedSeason = season;
-    $: if (selectedSeason != season) {
-        goto(`/epa/${selectedSeason}${queryParamUrlKeeping([])}`);
+    let availableMetrics = $derived(metricsAvailableFor($statSources));
+    function checkMetric() {
+        if (!availableMetrics.includes($metric)) $metric = "accuracy";
     }
+    untrack(checkMetric); // also while rendering on the server
+    $effect.pre(checkMetric);
+
+    let season = $derived(+$page.params.season! as Season);
+    // Follows the season in the URL; choosing another one goes there.
+    let selectedSeason: Season = $derived(season);
+    $effect(() => {
+        if (selectedSeason != season) {
+            goto(`/epa/${selectedSeason}${queryParamUrlKeeping([])}`);
+        }
+    });
 </script>
 
 <Head
@@ -117,9 +131,9 @@
                                 <input
                                     type="checkbox"
                                     checked={$statSources.includes(source)}
-                                    on:change={(e) => toggleSource(source, e.currentTarget.checked)}
+                                    onchange={(e) => toggleSource(source, e.currentTarget.checked)}
                                 />
-                                <span class="swatch" style:background={sourceColor(source)} />
+                                <span class="swatch" style:background={sourceColor(source)}></span>
                                 {sourceLabel(source)}
                             </label>
                         {/each}
@@ -172,10 +186,12 @@
             {:else if anyData}
                 <div class="stats">
                     {#each series as s}
-                        {@const last = s.points.length ? s.points[s.points.length - 1] : null}
+                        {const last = $derived(
+                            s.points.length ? s.points[s.points.length - 1] : null
+                        )}
                         <div class="stat">
                             <span class="stat-label">
-                                <span class="swatch" style:background={s.color} />
+                                <span class="swatch" style:background={s.color}></span>
                                 {s.label} - {metricLabel($metric)}
                             </span>
                             <span class="stat-value">
