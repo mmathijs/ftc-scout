@@ -4,6 +4,9 @@
     import { SHOW_EVENT_HAS_VIDEOS } from "./MatchTable.svelte";
     import { faCirclePlay } from "@fortawesome/free-regular-svg-icons";
     import Fa from "$lib/components/ui/Fa.svelte";
+    import { headerId } from "./headers";
+
+    const id = headerId();
 
     const hasVideos =
         getContext<Readable<boolean> | undefined>(SHOW_EVENT_HAS_VIDEOS) ?? readable(false);
@@ -13,7 +16,7 @@
 <thead>
     <tr class={{ hasVideo: eventHasVideos }}>
         {#if eventHasVideos}
-            <th class="video-col">
+            <th class="video-col" id={id("video")}>
                 <button
                     class="play-button"
                     aria-label="Show match videos"
@@ -23,12 +26,12 @@
                 </button>
             </th>
         {/if}
-        <th class="s">
+        <th class="s" id={id("match")}>
             <div>Match</div>
             <div>Score</div>
         </th>
-        <th class="r">Red Alliance</th>
-        <th class="b">Blue Alliance</th>
+        <th class="r" id={id("red")}>Red Alliance</th>
+        <th class="b" id={id("blue")}>Blue Alliance</th>
     </tr>
 </thead>
 

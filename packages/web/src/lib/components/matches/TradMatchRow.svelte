@@ -9,7 +9,7 @@
     import MatchScore, { computeWinner } from "./MatchScore.svelte";
     import MatchTeam from "./MatchTeam.svelte";
     import PlaceholderMatchTeam from "./PlaceholderMatchTeam.svelte";
-    import { getContext } from "svelte";
+    import { getContext, untrack } from "svelte";
     import { readable, type Readable } from "svelte/store";
     import Fa from "$lib/components/ui/Fa.svelte";
     import { faCirclePlay } from "@fortawesome/free-regular-svg-icons";
@@ -18,6 +18,7 @@
         type ShowMatchVideoFn,
         SHOW_EVENT_HAS_VIDEOS,
     } from "./MatchTable.svelte";
+    import { cellHeaders, setSection } from "./headers";
 
     interface Props {
         match: FullMatchFragment;
@@ -29,6 +30,7 @@
         showNonPenaltyScores?: boolean;
         allianceCount?: number;
         delayMs?: number | null;
+        section?: string | null;
     }
 
     let {
@@ -41,11 +43,16 @@
         showNonPenaltyScores = false,
         allianceCount = 0,
         delayMs = null,
+        section = null,
     }: Props = $props();
 
     let showVideo: ShowMatchVideoFn = getContext(SHOW_MATCH_VIDEO);
     const hasVideos =
         getContext<Readable<boolean> | undefined>(SHOW_EVENT_HAS_VIDEOS) ?? readable(false);
+
+    // Read once: MatchTable remounts the rows when their section changes
+    setSection(untrack(() => section));
+    const headers = cellHeaders();
 
     function hasAlreadyLost(series: number, allianceCount: number, alliance: Alliance): boolean {
         switch (allianceCount) {
@@ -157,7 +164,7 @@
 
 <tr class={{ zebraStripe, isDoubleElim, "new-round": isNewRound, hasVideo: eventHasVideos }}>
     {#if eventHasVideos}
-        <td class="video-col">
+        <td class="video-col" headers={headers("video")}>
             {#if matchHasVideo}
                 <button
                     class="play-button"
