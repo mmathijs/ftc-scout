@@ -32,7 +32,7 @@ import { ApolloServerPluginUsageReporting } from "@apollo/server/plugin/usageRep
 import { ApolloServerPluginDrainHttpServer } from "@apollo/server/plugin/drainHttpServer";
 import { setupSiteMap } from "./sitemap/setupSitemap";
 import { InMemoryLRUCache } from "@apollo/utils.keyvaluecache";
-import { responseCachePlugin } from "./caches/response-cache-plugin";
+import { notModifiedMiddleware, responseCachePlugin } from "./caches/response-cache-plugin";
 import { errorHandler } from "./rest/error-handler";
 import { TaggedResponseCache } from "./caches/tagged-cache";
 import { SharedPersistedQueryCache } from "./caches/persisted-queries";
@@ -188,6 +188,7 @@ export async function startServer(runSchemaSync: boolean, runApiSync: boolean, s
     app.use(
         "/graphql",
         apiLoggerMiddleware,
+        notModifiedMiddleware(responseCache),
         expressMiddleware(apolloServer, {
             context: async ({ req }) => ({ rateLimitKey: clients.key(req) }),
         })
