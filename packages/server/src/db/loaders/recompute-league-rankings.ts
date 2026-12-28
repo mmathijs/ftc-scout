@@ -198,7 +198,7 @@ export async function loadLeagueSelection(
                 id: m.id,
                 ...m.toFrontend(),
                 eventCode: m.eventCode,
-            } as LeagueFrontendMatch)
+            }) as LeagueFrontendMatch
     );
 
     let leagueTeamWhere: FindOptionsWhere<LeagueTeam>[] = includedLeagues.map((l) => ({

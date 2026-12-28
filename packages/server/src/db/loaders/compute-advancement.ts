@@ -453,7 +453,7 @@ async function computeElimPlacementsByAlliance(
 
     function scoreFor(matchId: number, color: Alliance): number | null {
         let s = scores.find((s) => s.matchId == matchId && s.alliance == color);
-        return s ? (s as any).totalPoints ?? null : null;
+        return s ? ((s as any).totalPoints ?? null) : null;
     }
 
     let elimOrder = 0;
@@ -633,7 +633,7 @@ async function computeParentFinalistsPlayoffPoints(
 
     function scoreFor(matchId: number, color: Alliance): number | null {
         let s = scores.find((s) => s.matchId == matchId && s.alliance == color);
-        return s ? (s as any).totalPoints ?? null : null;
+        return s ? ((s as any).totalPoints ?? null) : null;
     }
 
     let losses = new Map<string, number>(
@@ -675,7 +675,8 @@ async function computeParentFinalistsPlayoffPoints(
     let loserDiv: string | null = eliminated?.[0] ?? null;
     let winnerDiv: string | null =
         loserDiv != null
-            ? finalistTeams.find((f) => f.divisionEventCode !== loserDiv)?.divisionEventCode ?? null
+            ? (finalistTeams.find((f) => f.divisionEventCode !== loserDiv)?.divisionEventCode ??
+              null)
             : null;
 
     if (!winnerDiv || !loserDiv) {
@@ -748,8 +749,8 @@ function calculateScoresPerTeam(
             addTiebreakScore(
                 scoresPerTeam,
                 t.teamNumber,
-                dq ? 0 : s.totalPointsNp ?? 0,
-                dq ? 0 : (s.autoPoints as number) ?? 0
+                dq ? 0 : (s.totalPointsNp ?? 0),
+                dq ? 0 : ((s.autoPoints as number) ?? 0)
             );
         }
     }
@@ -771,8 +772,8 @@ function calculateLeagueScoresPerTeam(
             addTiebreakScore(
                 scoresPerTeam,
                 teamNumber,
-                t.dq ? 0 : s.totalPointsNp ?? 0,
-                t.dq ? 0 : s.autoPoints ?? 0
+                t.dq ? 0 : (s.totalPointsNp ?? 0),
+                t.dq ? 0 : (s.autoPoints ?? 0)
             );
         }
         for (let i = 0; i < fillers; i++) {

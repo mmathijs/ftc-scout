@@ -36,8 +36,8 @@ export const STAT_LEVEL_EC_DC = {
         s == EpaStatLevelFilter.Quals
             ? EpaStatLevelFilter.Quals
             : s == EpaStatLevelFilter.Playoff
-            ? EpaStatLevelFilter.Playoff
-            : EpaStatLevelFilter.All,
+              ? EpaStatLevelFilter.Playoff
+              : EpaStatLevelFilter.All,
 };
 
 export const STAT_WINDOW_EC_DC = {
@@ -46,8 +46,8 @@ export const STAT_WINDOW_EC_DC = {
         s == EpaStatWindow.Daily
             ? EpaStatWindow.Daily
             : s == EpaStatWindow.Trailing
-            ? EpaStatWindow.Trailing
-            : EpaStatWindow.Cumulative,
+              ? EpaStatWindow.Trailing
+              : EpaStatWindow.Cumulative,
 };
 
 export const STAT_DAYS_EC_DC = INT_EC_DC(7, 1, 365);

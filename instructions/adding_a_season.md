@@ -22,17 +22,17 @@ You can copy `DecodeAdvancementConfig.ts` to get started or use the template bel
 
 The things that typically change season to season:
 
--   `tieBreakKeys`: ordered list of tiebreakers; check the season manual
+- `tieBreakKeys`: ordered list of tiebreakers; check the season manual
 
 Other values that may change:
 
--   `PLAYOFF_POINTS`: points per playoff placement
--   `DIVISION_PLAYOFF_POINTS`: points per placement inside a division playoff excluding the division champion (because the division champion plays in the parent event playoff, so uses PLAYOFF_POINTS)
--   `INSPIRE_POINTS` / `OTHER_AWARD_POINTS`: points per award placement
--   `ADVANCEMENT_JUDGED_AWARD_TYPES`: which award types count toward advancement
--   `calculateQualPoints`: the formula mapping rank + team count to qualification points
--   `calculateAllianceSelectionPoints`: calculate the points for alliance selection based on the position of the team in the alliance selection order
--   `maxQualEvents`: teams may only be eligible to advance from the first `maxQualEvents` events they attend
+- `PLAYOFF_POINTS`: points per playoff placement
+- `DIVISION_PLAYOFF_POINTS`: points per placement inside a division playoff excluding the division champion (because the division champion plays in the parent event playoff, so uses PLAYOFF_POINTS)
+- `INSPIRE_POINTS` / `OTHER_AWARD_POINTS`: points per award placement
+- `ADVANCEMENT_JUDGED_AWARD_TYPES`: which award types count toward advancement
+- `calculateQualPoints`: the formula mapping rank + team count to qualification points
+- `calculateAllianceSelectionPoints`: calculate the points for alliance selection based on the position of the team in the alliance selection order
+- `maxQualEvents`: teams may only be eligible to advance from the first `maxQualEvents` events they attend
 
 Required exports:
 

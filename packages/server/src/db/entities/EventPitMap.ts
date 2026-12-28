@@ -2,13 +2,7 @@ import { Season } from "@ftc-scout/common";
 import { BaseEntity, Column, Entity, PrimaryColumn, UpdateDateColumn } from "typeorm";
 
 export type PitMapCellType =
-    | "EMPTY"
-    | "BOUNDARY"
-    | "PIT"
-    | "HORIZONTAL_FIELD"
-    | "VERTICAL_FIELD"
-    | "OBJECT"
-    | "LABEL";
+    "EMPTY" | "BOUNDARY" | "PIT" | "HORIZONTAL_FIELD" | "VERTICAL_FIELD" | "OBJECT" | "LABEL";
 
 export interface PitMapElement {
     type?: PitMapCellType;
