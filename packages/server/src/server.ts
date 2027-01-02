@@ -77,6 +77,7 @@ const graphqlTimingPlugin = {
 };
 
 export async function syncSchema() {
+    await DATA_SOURCE.runMigrations();
     await dropQuickStatsMaterializedViews();
     await DATA_SOURCE.synchronize();
     await rebuildQuickStatsMaterializedViews();
